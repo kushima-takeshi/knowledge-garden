@@ -1,0 +1,12 @@
+name: learning-pg-catchup
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: study_lab
+      POSTGRES_USER: learner
+      POSTGRES_PASSWORD: local-study-only
+    volumes:
+      - study_data:/var/lib/postgresql/data
+volumes:
+  study_data:

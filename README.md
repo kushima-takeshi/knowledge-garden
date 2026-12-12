@@ -15,6 +15,12 @@ Java を足場に、文法から学習記録 API、並行処理までを扱う�
 - **interface を復習する**なら、第6章と [E5 の変更差分](https://github.com/kushima-takeshi/go-beginner-kit/commit/f216f73407ecaec675aac690d7c6544a47c59ccd)を一緒に読む。
 - **HTTP の流れを追う**なら、第9章から [ハンドラ](go/beginner-kit/cmd/api/handlers.go)と[テスト](go/beginner-kit/cmd/api/handlers_test.go)へ進む。
 
+### PostgreSQL で学習記録を集計する
+
+[全体の進め方](postgresql/catchup/README.md) ・ [環境の準備](postgresql/catchup/lessons/00-setup.md) ・ [結合と集計](postgresql/catchup/lessons/03-left-join.md) ・ [月別集計の演習](postgresql/catchup/lessons/07-month-summary.md) ・ [復習問題](postgresql/catchup/review.md)
+
+**今月の記録がない教材も、一覧に0分として表示するには？** 教材4件と記録5件で、日付の条件を `ON` と `WHERE` に置いたときの違いを試せる。準備は約10分、各回は約25分。Docker Compose の実行場所は `postgresql/catchup`。
+
 ## 過去の技術検証
 
 [Spring Boot から Rails と TypeScript へ](archive/rails-typescript/README.md)
