@@ -4,21 +4,13 @@
 
 開発中に同じところで迷ったら、その会話で **「これ、教材にして」** と頼む。エージェントが既存の章を探して具体例を加えるか、新しい教材を作り、きっかけと変更箇所を学習履歴に残す。
 
-**「今日は PostgreSQL の続きをやろう」** と頼むと、[学習支援スキル](skills/study-companion/SKILL.md)が前回の続きに案内する。Markdown を開いて自分で試し、困ったらヒントを頼む。開始時の復習テストはない。
+**「前回の続きから勉強しよう」** と頼むと、[学習支援スキル](skills/study-companion/SKILL.md)が前回の続きに案内する。Markdown を開いて自分で試し、困ったらヒントを頼む。開始時の復習テストはない。
 
 学習中に **「今日はここまで」** と伝えると、エージェントが公開用の要約と再開位置を記録する。保存したくない日は「今日は記録なしで」と伝える。会話を閉じるだけでは保存されない。
 
 ## 別のプロジェクトから使う
 
-**[初回設定と動作確認](docs/agents.md)** ・ [教材作成スキル](skills/learning-materials/SKILL.md)
-
-Antigravity で `agy` が使える場合は、次の1行で登録できます。
-
-```sh
-agy plugin install https://github.com/kushima-takeshi/knowledge-garden
-```
-
-新しい会話で「Knowledge Garden で、未学習の教材が1回と表示される理由を探して。変更はしないで」と試せます。アプリだけで登録する方法、Web、Codex、Claude Code、Cursor の設定は[初回設定](docs/agents.md)にあります。
+[エージェントの初回設定と動作確認](docs/agent-setup.md)を参照。教材作成と学習支援は、必要なスキルだけ登録できる。
 
 ## 教材一覧
 
