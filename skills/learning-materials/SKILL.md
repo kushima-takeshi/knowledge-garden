@@ -29,7 +29,7 @@ git -C "教材の絶対パス" status --short --branch
 
 ## 探す・更新する
 
-1. 教材側の [AGENTS.md](https://github.com/kushima-takeshi/knowledge-garden/blob/main/AGENTS.md)、README.md、HISTORY.md、PROFILE.md を読み、関連する learning-log/ の記録も確認する。伴走や学習終了の依頼は study-companion の手順に従い、同じ記録を二重に保存しない。
+1. 教材側の [AGENTS.md](https://github.com/kushima-takeshi/knowledge-garden/blob/main/AGENTS.md)、README.md、HISTORY.md、PROFILE.md を読み、対象教材が決まったら入口と同じフォルダにある LEARNING-NOTES.md を参照する。なければ省略する。個別記録は必要なものだけ開く。伴走や学習終了の依頼は study-companion の手順に従い、同じ記録を二重に保存しない。
 2. 目次のリンクから関連分野を選び、現象と用語の両方で章本文も検索する。用語の別名や期待した結果でも探す。archive/ の過去の検証も参照する。参照のみなら該当章のリンクと理由を返して終了する。
 3. 教材化の依頼では、同じ目的なら該当箇所に追記し、新しい目的なら新規作成する。公開用の架空の例で、目的、手順、途中結果、検証方法を示す。開発元の情報をそのまま転載しない。
 4. 教材側の手順に従って目次と学習履歴を更新し、例とリンクを検証する。差分、公開範囲、コミットの著者情報を確認する。今回のファイルだけを教材側でコミットし、許可された範囲で GitHub に反映する。強制プッシュはしない。
