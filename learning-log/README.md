@@ -6,6 +6,7 @@
 
 | 日付 | 学習内容 | 到達点 | 再開位置 |
 |---|---|---|---|
+| 2026-12-12 | [PostgreSQL 第4回](2026/2026-12-12-postgresql-04.md) | 第4回の演習と確認問題を終了 | [第5回　トランザクション](../postgresql/catchup/lessons/05-transactions.md) |
 | 2026-12-12 | [PostgreSQL 第3回](2026/2026-12-12-postgresql-03.md) | 第3回の演習を終了 | [第4回　制約](../postgresql/catchup/lessons/04-constraints.md) |
 
 ## 終了時にエージェントが行うこと

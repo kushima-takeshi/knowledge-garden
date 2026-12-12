@@ -44,3 +44,5 @@
 ## 自分で説明・実践できたこと
 
 2026-12-12 [PostgreSQL 第3回](learning-log/2026/2026-12-12-postgresql-03.md) で、集計前に個々の行を絞ると対象教材が消えることを予想し、合計で絞るための HAVING を選んだ。
+
+2026-12-12 [PostgreSQL 第4回](learning-log/2026/2026-12-12-postgresql-04.md) で、`CHECK (minutes > 0)` だけでは `NULL` を防げない理由を説明し、1〜1440分の範囲制限に `NOT NULL` と `CHECK` を組み合わせた。
