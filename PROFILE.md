@@ -4,7 +4,7 @@
 
 ## 学習の手掛かり
 
-教材の題材と実際に繰り返し出た疑問を分けて記録する。具体的な開発事情や個人情報は記載しない。
+2026-12-12 の[取り込み記録](HISTORY.md)では、[Go 入門](go/beginner-kit/GO_BEGINNER_GUIDE.md)と [Rails の検証](archive/rails-typescript/README.md)で Java との比較を使っている。新しい概念を説明するときは、対応する Java の書き方と挙動が分かれる点を探せる。
 
 ## 繰り返し出てくる疑問
 

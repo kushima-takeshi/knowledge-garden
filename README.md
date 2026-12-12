@@ -6,6 +6,21 @@
 
 ## 教材一覧
 
+### Go を基礎から復習する
+
+[全10章の入門ガイド](go/beginner-kit/GO_BEGINNER_GUIDE.md) ・ [実行手順](go/beginner-kit/README.md) ・ [練習問題](go/beginner-kit/EXERCISES.md) ・ [解説](go/beginner-kit/ANSWERS.md)
+
+Java を足場に、文法から学習記録 API、並行処理までを扱う。実行は `cd go/beginner-kit` の後に `go test ./...`。自分で書いた [E1〜E5 の実装](go/beginner-kit/practice/exercises.go)と[模範解答](go/beginner-kit/answers/exercises.go)を見比べられる。
+
+- **interface を復習する**なら、第6章と [E5 の変更差分](https://github.com/kushima-takeshi/go-beginner-kit/commit/f216f73407ecaec675aac690d7c6544a47c59ccd)を一緒に読む。
+- **HTTP の流れを追う**なら、第9章から [ハンドラ](go/beginner-kit/cmd/api/handlers.go)と[テスト](go/beginner-kit/cmd/api/handlers_test.go)へ進む。
+
+## 過去の技術検証
+
+[Spring Boot から Rails と TypeScript へ](archive/rails-typescript/README.md)
+
+Java と比較しながら Rails API と React の連携を学ぶ。登録リクエストの流れを追う例と、ルーティング、永続化、入力検証など7つの比較メモを収録。
+
 ## 別のプロジェクトで使うには
 
 このリポジトリを参照・更新できるエージェントの共通指示に、次の一文を一度だけ登録する。ローカルのコピーを使うときは URL を絶対パスに置き換える。

@@ -6,3 +6,5 @@
 
 | 日付 | 種別 | きっかけ・疑問 | 教材と変更内容 |
 |---|---|---|---|
+| 2026-12-12 | 取込 | Spring Boot から Rails に移るとき、入力検証やデータ保存をどこに書くのか確かめたかった。 | [比較メモと検証記録](archive/rails-typescript/README.md)を保存。登録処理を読み直す案内を添え、[当時のアプリ](https://github.com/kushima-takeshi/rails-typescript-readiness-spike/tree/34c89aed986517d97e8e75540f67490dc7aa8f6f)にリンクした。 |
+| 2026-12-12 | 取込 | 現在の開発で Go を使うため、基礎理解を補いたかった。 | [入門ガイドと演習](go/beginner-kit/README.md)を[元の版](https://github.com/kushima-takeshi/go-beginner-kit/tree/f216f73407ecaec675aac690d7c6544a47c59ccd)から取り込み、4件の変更を順番に再現した。 |
