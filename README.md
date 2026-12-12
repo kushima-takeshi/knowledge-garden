@@ -4,6 +4,18 @@
 
 開発中に同じところで迷ったら、その会話で **「これ、教材にして」** と頼む。エージェントが既存の章を探して具体例を加えるか、新しい教材を作り、きっかけと変更箇所を学習履歴に残す。
 
+## 別のプロジェクトから使う
+
+**[初回設定と動作確認](docs/agents.md)** ・ [共通スキル](skills/learning-materials/SKILL.md)
+
+Antigravity で `agy` が使える場合は、次の1行で登録できます。
+
+```sh
+agy plugin install https://github.com/kushima-takeshi/knowledge-garden
+```
+
+新しい会話で「Knowledge Garden で、未学習の教材が1回と表示される理由を探して。変更はしないで」と試せます。アプリだけで登録する方法、Web、Codex、Claude Code、Cursor の設定は[初回設定](docs/agents.md)にあります。
+
 ## 教材一覧
 
 ### Go を基礎から復習する
@@ -25,26 +37,4 @@ Java を足場に、文法から学習記録 API、並行処理までを扱う�
 
 [Spring Boot から Rails と TypeScript へ](archive/rails-typescript/README.md)
 
-Java と比較しながら Rails API と React の連携を学ぶ。登録リクエストの流れを追う例と、ルーティング、永続化、入力検証など7つの比較メモを収録。
-
-## 別のプロジェクトで使うには
-
-このリポジトリを参照・更新できるエージェントの共通指示に、次の文を一度だけ登録する。リンクがコピーされない場合は、[AGENTS.md](AGENTS.md) の URL か手元のファイルの絶対パスを添える。
-
-> 教材の作成や追記を頼まれたら、[kushima-takeshi/knowledge-garden の AGENTS.md](https://github.com/kushima-takeshi/knowledge-garden/blob/main/AGENTS.md) を読み、会話中の疑問を一般化して、教材と学習履歴をそちらに保存してください。開発中のリポジトリには教材を追加しないでください。
-
-このリポジトリを直接開いている場合、AGENTS.md を自動で読むエージェントではそのまま依頼できる。別チャットに会話内容が引き継がれないときは「Go のスライスで append 後に元の値が変わる条件を教材にして」のように、疑問をひとこと添える。
-
-### Codex で複数のプロジェクトから使う場合
-
-ローカルの Codex では、共通指示の代わりに[教材作成スキル](skills/learning-materials/SKILL.md)を登録できる。macOS または Linux で、このリポジトリのルートから初回だけ実行する。既存の同名スキルは上書きしない。
-
-```sh
-mkdir -p "$HOME/.agents/skills"
-target="$HOME/.agents/skills/learning-materials"
-if [ ! -e "$target" ] && [ ! -L "$target" ]; then
-  ln -s "$PWD/skills/learning-materials" "$target"
-fi
-```
-
-教材リポジトリを移動するとリンクの更新が必要になる。別の端末やクラウド環境には設定が引き継がれない。各環境で教材の読み書きが許可されていることを確認する。
+Java と比較しながら Rails API と React の連携を学ぶ。登録リクエストの流れを追う例と、ルーティング、永続化、入力検証など7つの比較メモを収録。\n
