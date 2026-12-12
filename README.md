@@ -1,36 +1,52 @@
-# Knowledge Garden — 開発中の疑問から作る教材
+# Knowledge Garden
 
-[学習記録・続きから](learning-log/README.md) ・ [教材の変更履歴](HISTORY.md) ・ [学習の傾向](PROFILE.md) ・ [教材の更新手順](AGENTS.md)
+開発中に何度も迷ったことや、基礎から学び直したい技術をまとめた個人の教材集です。自分でコードを書いて試し、途中で生まれた疑問をもとに教材を見直しています。
 
-開発中に同じところで迷ったら、その会話で **「これ、教材にして」** と頼む。エージェントが既存の章を探して具体例を加えるか、新しい教材を作り、きっかけと変更箇所を学習履歴に残す。
+[前回の続きから学ぶ](learning-log/README.md)
 
-**「前回の続きから勉強しよう」** と頼むと、[学習支援スキル](skills/study-companion/SKILL.md)が前回の続きに案内する。Markdown を開いて自分で試し、困ったらヒントを頼む。開始時の復習テストはない。
+## 学習教材
 
-学習中に **「今日はここまで」** と伝えると、エージェントが公開用の要約と再開位置を記録する。保存したくない日は「今日は記録なしで」と伝える。会話を閉じるだけでは保存されない。
+### Go｜基本文法から Web API 開発まで
 
-## 別のプロジェクトから使う
+**学習のきっかけ**
 
-[エージェントの初回設定と動作確認](docs/agent-setup.md)を参照。教材作成と学習支援は、必要なスキルだけ登録できる。
+開発で Go が必要になり、文法や型の扱いを基礎から学び直すために用意しました。使い慣れた Java と比べながら進めます。
 
-## 教材一覧
+**学習目標**
 
-### Go を基礎から復習する
+- 関数の戻り値を受け取り、エラーに応じて処理を分けられる。
+- 構造体でデータを表し、インターフェースを使って処理の実装を差し替えられる。
+- リクエストを受け取ってから応答を返すまでを追い、小さな Web API を書いてテストできる。
+- goroutine で処理を並行して動かし、channel で値を受け渡せる。
 
-[全10章の入門ガイド](go/beginner-kit/GO_BEGINNER_GUIDE.md) ・ [実行手順](go/beginner-kit/README.md) ・ [練習問題](go/beginner-kit/EXERCISES.md) ・ [解説](go/beginner-kit/ANSWERS.md)
+[Go の入門ガイドを開く](go/beginner-kit/GO_BEGINNER_GUIDE.md)
 
-Java を足場に、文法から学習記録 API、並行処理までを扱う。実行は `cd go/beginner-kit` の後に `go test ./...`。自分で書いた [E1〜E5 の実装](go/beginner-kit/practice/exercises.go)と[模範解答](go/beginner-kit/answers/exercises.go)を見比べられる。
+### PostgreSQL｜テーブルの制約と SQL の基礎
 
-- **interface を復習する**なら、第6章と [E5 の変更差分](https://github.com/kushima-takeshi/go-beginner-kit/commit/f216f73407ecaec675aac690d7c6544a47c59ccd)を一緒に読む。
-- **HTTP の流れを追う**なら、第9章から [ハンドラ](go/beginner-kit/cmd/api/handlers.go)と[テスト](go/beginner-kit/cmd/api/handlers_test.go)へ進む。
+**学習のきっかけ**
 
-### PostgreSQL で学習記録を集計する
+開発で PostgreSQL が必要になり、データベースの仕組みと SQL の基礎を補うために用意しました。クエリを少しずつ書き換え、結果が変わる理由を確かめます。
 
-[4教材のうち2件が消える原因を追う](postgresql/catchup/README.md) ・ [環境の準備](postgresql/catchup/lessons/00-setup.md) ・ [結合と集計](postgresql/catchup/lessons/03-left-join.md) ・ [月別集計の演習](postgresql/catchup/lessons/07-month-summary.md) ・ [復習問題](postgresql/catchup/review.md)
+**学習目標**
 
-**今月の記録がない教材も、一覧に0分として表示するには？** 教材4件と記録5件で、日付の条件を `ON` と `WHERE` に置いたときの違いを試せる。準備は約10分、各回は約25分。Docker Compose の実行場所は `postgresql/catchup`。
+- 主キーや外部キーなどの制約が、どんなデータの登録を防ぐか説明できる。
+- 複数のテーブルを結合し、条件に合うデータを取り出して集計できる。
+- 集計結果が予想と違うとき、途中の行を調べて、どの操作で件数が変わったか確かめられる。
+
+[PostgreSQL の実践入門を開く](postgresql/catchup/README.md)
 
 ## 過去の技術検証
 
-[Spring Boot から Rails と TypeScript へ](archive/rails-typescript/README.md)
+| 技術 | 学習のきっかけ |
+|---|---|
+| [Rails / TypeScript](archive/rails-typescript/README.md) | Rails での開発に備えて、Spring Boot で書いていた入力検証やデータ保存をどこに書くのか、画面から登録までの流れを追って確かめました。 |
 
-Java と比較しながら Rails API と React の連携を学ぶ。登録リクエストの流れを追う例と、ルーティング、永続化、入力検証など7つの比較メモを収録。\n
+## 学習履歴
+
+- [学習記録](learning-log/README.md) — 自分で試したことと、次に開く箇所
+- [教材の作成・改善履歴](HISTORY.md) — どの疑問から、どの教材を作ったり直したりしたか
+- [学習の傾向と指導方針](PROFILE.md) — つまずいた場面と、説明の仕方を見直すための手掛かり
+
+## エージェントとの連携
+
+[使い方と初回設定](docs/agent-setup.md) ・ [教材の更新手順](AGENTS.md)
