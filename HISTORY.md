@@ -2,12 +2,13 @@
 
 各回の試行と再開位置は[学習記録](learning-log/README.md)に残します。
 
-[教材一覧](README.md) ・ [学習の傾向](PROFILE.md)
+[教材一覧](README.md) ・ [共通の指導方針](PROFILE.md)
 
 新しい記録が上。疑問とそれを受けて変えた箇所を一緒に残す。変更前の説明や差分は Git の履歴から読める。
 
 | 日付 | 種別 | きっかけ・疑問 | 教材と変更内容 |
 |---|---|---|---|
+| 2026-12-12 | 学習支援 | 各回の結果が共通の方針にも重複していた。 | [共通の方針](PROFILE.md)、教材別のメモ、[各回の記録](learning-log/README.md)の使い分けを[更新手順](AGENTS.md#学習情報の扱い)に追加。 |
 | 2026-12-12 | 改善 | 表紙からは、各教材を何のために用意したのか分かりにくかった。 | [教材一覧](README.md)に学習のきっかけと目標を記載し、[更新手順](AGENTS.md)に今後の掲載ルールを追加。 |
 | 2026-12-12 | 学習支援 | 同じ教材の続きから、自分で試しながら学習したい。 | [学習支援スキル](skills/study-companion/SKILL.md)と[第3回の学習記録](learning-log/2026/2026-12-12-postgresql-03.md)を追加。第3回の進捗を更新。 |
 | 2026-12-12 | 改善 | SQL の手順が短くまとまり、各操作の目的と結果の読み方が分かりにくかった。 | [PostgreSQL 入門](postgresql/catchup/README.md)を画面の課題から始める構成に変更。[結合の途中結果](postgresql/catchup/lessons/03-left-join.md)、[月別集計で行が消える例](postgresql/catchup/lessons/07-month-summary.md)、[別条件の演習](postgresql/catchup/review.md)を追加。 |
