@@ -1,12 +1,16 @@
 # Knowledge Garden — 開発中の疑問から作る教材
 
-[学習履歴](HISTORY.md) ・ [学習の傾向](PROFILE.md) ・ [教材の更新手順](AGENTS.md)
+[学習記録・続きから](learning-log/README.md) ・ [教材の変更履歴](HISTORY.md) ・ [学習の傾向](PROFILE.md) ・ [教材の更新手順](AGENTS.md)
 
 開発中に同じところで迷ったら、その会話で **「これ、教材にして」** と頼む。エージェントが既存の章を探して具体例を加えるか、新しい教材を作り、きっかけと変更箇所を学習履歴に残す。
 
+**「今日は PostgreSQL の続きをやろう」** と頼むと、[学習支援スキル](skills/study-companion/SKILL.md)が前回の続きに案内する。Markdown を開いて自分で試し、困ったらヒントを頼む。開始時の復習テストはない。
+
+学習中に **「今日はここまで」** と伝えると、エージェントが公開用の要約と再開位置を記録する。保存したくない日は「今日は記録なしで」と伝える。会話を閉じるだけでは保存されない。
+
 ## 別のプロジェクトから使う
 
-**[初回設定と動作確認](docs/agents.md)** ・ [共通スキル](skills/learning-materials/SKILL.md)
+**[初回設定と動作確認](docs/agents.md)** ・ [教材作成スキル](skills/learning-materials/SKILL.md)
 
 Antigravity で `agy` が使える場合は、次の1行で登録できます。
 
