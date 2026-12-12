@@ -17,7 +17,7 @@ Java を足場に、文法から学習記録 API、並行処理までを扱う�
 
 ### PostgreSQL で学習記録を集計する
 
-[全体の進め方](postgresql/catchup/README.md) ・ [環境の準備](postgresql/catchup/lessons/00-setup.md) ・ [結合と集計](postgresql/catchup/lessons/03-left-join.md) ・ [月別集計の演習](postgresql/catchup/lessons/07-month-summary.md) ・ [復習問題](postgresql/catchup/review.md)
+[4教材のうち2件が消える原因を追う](postgresql/catchup/README.md) ・ [環境の準備](postgresql/catchup/lessons/00-setup.md) ・ [結合と集計](postgresql/catchup/lessons/03-left-join.md) ・ [月別集計の演習](postgresql/catchup/lessons/07-month-summary.md) ・ [復習問題](postgresql/catchup/review.md)
 
 **今月の記録がない教材も、一覧に0分として表示するには？** 教材4件と記録5件で、日付の条件を `ON` と `WHERE` に置いたときの違いを試せる。準備は約10分、各回は約25分。Docker Compose の実行場所は `postgresql/catchup`。
 
@@ -31,7 +31,7 @@ Java と比較しながら Rails API と React の連携を学ぶ。登録リク
 
 このリポジトリを参照・更新できるエージェントの共通指示に、次の文を一度だけ登録する。リンクがコピーされない場合は、[AGENTS.md](AGENTS.md) の URL か手元のファイルの絶対パスを添える。
 
-> 教材の作成や追記を頼まれたら、[Knowledge Garden の AGENTS.md](AGENTS.md) を読み、会話中の疑問を一般化して、教材と学習履歴をそちらに保存してください。開発中のリポジトリには教材を追加しないでください。
+> 教材の作成や追記を頼まれたら、[kushima-takeshi/knowledge-garden の AGENTS.md](https://github.com/kushima-takeshi/knowledge-garden/blob/main/AGENTS.md) を読み、会話中の疑問を一般化して、教材と学習履歴をそちらに保存してください。開発中のリポジトリには教材を追加しないでください。
 
 このリポジトリを直接開いている場合、AGENTS.md を自動で読むエージェントではそのまま依頼できる。別チャットに会話内容が引き継がれないときは「Go のスライスで append 後に元の値が変わる条件を教材にして」のように、疑問をひとこと添える。
 

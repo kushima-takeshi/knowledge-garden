@@ -8,6 +8,10 @@
 
 同日の[学習履歴](HISTORY.md)では Go と PostgreSQL の基礎が現在の学習テーマ。どちらも学習記録を例に使っている。[Go の API](go/beginner-kit/cmd/api/handlers.go) はメモリに保存し、[SQL の演習](postgresql/catchup/lessons/07-month-summary.md)は独立した DB で集計する。両者を接続する実装は含まない。
 
+## 教材を作るときの希望
+
+2026-12-12 の [PostgreSQL 教材の見直し](HISTORY.md)では、各操作の目的が分かる説明を希望。最初に作りたい画面や解決する疑問を示し、途中結果を見せながら、一つの操作で何が変わったか説明する。理解度は演習や本人の感想をもとに改めて確認する。
+
 ## 繰り返し出てくる疑問
 
 まだ記録なし。
