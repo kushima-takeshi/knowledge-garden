@@ -8,6 +8,7 @@
 
 | 日付 | 種別 | きっかけ・疑問 | 教材と変更内容 |
 |---|---|---|---|
+| 2026-12-12 | 改善 | 表紙からは、各教材を何のために用意したのか分かりにくかった。 | [教材一覧](README.md)に学習のきっかけと目標を記載し、[更新手順](AGENTS.md)に今後の掲載ルールを追加。 |
 | 2026-12-12 | 学習支援 | 同じ教材の続きから、自分で試しながら学習したい。 | [学習支援スキル](skills/study-companion/SKILL.md)と[第3回の学習記録](learning-log/2026/2026-12-12-postgresql-03.md)を追加。第3回の進捗を更新。 |
 | 2026-12-12 | 改善 | SQL の手順が短くまとまり、各操作の目的と結果の読み方が分かりにくかった。 | [PostgreSQL 入門](postgresql/catchup/README.md)を画面の課題から始める構成に変更。[結合の途中結果](postgresql/catchup/lessons/03-left-join.md)、[月別集計で行が消える例](postgresql/catchup/lessons/07-month-summary.md)、[別条件の演習](postgresql/catchup/review.md)を追加。 |
 | 2026-12-12 | 取込 | 開発に必要な PostgreSQL の基礎を、記録のない教材も含める集計で練習したかった。 | [PostgreSQL 実践入門](postgresql/catchup/README.md)の各回、演習用 DB、[復習問題](postgresql/catchup/review.md)を収録。元の練習環境とボリュームを分けた。 |
