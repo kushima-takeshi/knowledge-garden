@@ -1,116 +1,136 @@
-# 仕上げ　4月に学習しなかった教材も返す
+# 第7回　日付の条件を ON と WHERE のどちらに置く？
 
-**約25分** ・ [開始時のデータ](00-setup.md#start-data) ・ [第3回の集計](03-left-join.md)を使います。
+**目的**　商品ごとに2026年4月の販売件数と合計個数を出します。**4月に売れなかった商品も0件・0個で残す**ことが条件です。期間外の行だけがある場合と、そもそも行がない場合を比べます。
 
-第3回では全期間を合計しました。今度は画面で「4月」を選びます。Java設計の合計は50分から40分に変わり、DB設計は30分から0分になります。**変えたいのは集計する記録の範囲です。画面に出す教材は4件のままです。**
+## 1. 必要な行を決める
 
-## 1. 画面で確認する4行を決める
-
-`GET /resources/summary?month=2026-04` は、全教材について4月の学習回数と合計分を返します。合計分の降順、同点なら教材 ID の昇順です。
-
-今回は API の中で使う SQL を psql で試します。特に下の2件がどうなるかに注目してください。
-
-| 順位 | 教材 | 4月の回数 | 4月の合計分 | この行で確かめること |
-|---:|---|---:|---:|---|
-| 1 | SQL基礎 | 2 | 40 | 25分と15分の合計。同点のときは ID 順 |
-| 2 | Java設計 | 1 | 40 | 5月1日の10分は含めない |
-| 3 | Docker入門 | 0 | 0 | 記録のない教材も返す |
-| 4 | DB設計 | 0 | 0 | 記録が期間外だけの教材も返す |
-
-## 2. まず、2件が消える現象を再現する
-
-4月は「4月1日以上、5月1日未満」です。`DATE` は単なる文字列を日付として扱うための指定です。翌月初日を境界にすれば、月末が何日かを調べずに済みます。
-
-第1回で使った `WHERE` で日付を絞ってみます。次は **原因を調べるための途中の SQL** です。まだ合計せず、記録を1行ずつ表示します。
+[新しい psql](../README.md#接続と再開) で以下を実行します。`product` は1商品1行、`sale` は1回の販売につき1行です。`product_id` は商品番号、`sold_on` は販売日、`qty` はそのとき売れた個数です。
 
 ```sql
-SELECT r.title, s.studied_on, s.minutes
-FROM resource AS r
-LEFT JOIN study_session AS s ON s.resource_id = r.id
-WHERE s.studied_on >= DATE '2026-04-01'
-  AND s.studied_on <  DATE '2026-05-01'
-ORDER BY r.id, s.id;
+CREATE TEMP TABLE product (id integer PRIMARY KEY, name text);
+CREATE TEMP TABLE sale (id integer PRIMARY KEY, product_id integer, sold_on date, qty integer);
+INSERT INTO product VALUES (1, 'パン'), (2, '牛乳'), (3, '卵'), (4, 'チーズ');
+INSERT INTO sale VALUES
+  (11, 1, DATE '2026-04-01', 2),
+  (12, 1, DATE '2026-04-30', 1),
+  (13, 2, DATE '2026-04-02', 3),
+  (14, 2, DATE '2026-05-01', 5),
+  (15, 4, DATE '2026-03-31', 4);
 ```
 
-SQL基礎が2行、Java設計が1行。3行を教材ごとにまとめても2教材しかありません。どの時点で残りの教材が消えたのでしょう。
+合計個数の多い順、同じなら商品番号の小さい順にします。手で数えると次の4行です。
 
-| 教材 | 教材番号でつないだ直後の日付 | `WHERE` で4月だけ残すと |
+| 商品 | 件数 | 合計個数 | 見るところ |
+|---|---:|---:|---|
+| パン | 2 | 3 | 4月1日と30日の両方を含む |
+| 牛乳 | 1 | 3 | 5月1日を含めない |
+| 卵 | 0 | 0 | 販売の行がない |
+| チーズ | 0 | 0 | 販売は3月だけ |
+
+## 2. WHERE に書くと消える行を探す
+
+`LEFT JOIN` は右側に相手がいなくても左の行を残します。まずは商品番号だけで結び、その後で販売日を絞ります。4月は「4月1日以上、5月1日未満」と書きます。月末が何日かを覚える必要がありません。
+
+```sql
+SELECT p.name, s.sold_on, s.qty
+FROM product AS p
+LEFT JOIN sale AS s ON s.product_id = p.id
+WHERE s.sold_on >= DATE '2026-04-01'
+  AND s.sold_on <  DATE '2026-05-01'
+ORDER BY p.id, s.id;
+```
+
+残るのはパンが2行、牛乳が1行です。`WHERE` は結合後の行について、条件が真になるものだけを残します。
+
+| 商品 | 番号で結んだ直後の販売日 | 消えた理由 |
 |---|---|---|
-| Docker入門 | 記録がないので `NULL` | 日付の判定が真にならず、行が消える |
-| DB設計 | 3月31日 | 4月の範囲外なので、行が消える |
+| 卵 | NULL | 日付の比較結果が不明 |
+| チーズ | 3月31日 | 比較結果が偽 |
 
-`WHERE` は結合した後の**行全体**を取り除きます。ここで消えた教材を `COALESCE` で復活させることはできません。
+**実験**　`WHERE` の2行を外して実行し、6行の中で消えた3行を探してください。もう1行はどの商品の販売でしょうか。
 
-## 3. 記録を結び付ける条件に日付を入れる
+## 3. ON に移すと何が変わる？
 
-今度は「教材番号が同じ、かつ4月に学習した」という組だけを探すように、日付条件を `ON` に移します。該当する記録が見つからない場合に `LEFT JOIN` がどちらの表を残すか、思い出してみましょう。
-
-```sql
-SELECT r.title, s.studied_on, s.minutes
-FROM resource AS r
-LEFT JOIN study_session AS s
-       ON s.resource_id = r.id
-      AND s.studied_on >= DATE '2026-04-01'
-      AND s.studied_on <  DATE '2026-05-01'
-ORDER BY r.id, s.id;
-```
-
-結果は **5行**。先ほどの3行に、Docker入門とDB設計が1行ずつ戻ります。右側の日付と時間は両方とも `NULL` です。ここまで来れば第3回で見た形です。
-
-## 4. 自分で5行を4教材にまとめる
-
-手順3をもとに、記録番号を数える式、時間を合計する式、教材ごとにまとめる句を足してください。最後に、第1回と同じように同点の順序まで決めます。完成したら手順1の表と比べます。
-
-<details>
-<summary>答え合わせ（自分の SQL を実行してから開く）</summary>
+今度は商品番号と期間の両方を、右の表から相手を探す条件にします。
 
 ```sql
-SELECT r.id, r.title,
-       COUNT(s.id) AS session_count,
-       COALESCE(SUM(s.minutes), 0) AS total_minutes
-FROM resource AS r
-LEFT JOIN study_session AS s
-       ON s.resource_id = r.id
-      AND s.studied_on >= DATE '2026-04-01'
-      AND s.studied_on <  DATE '2026-05-01'
-GROUP BY r.id, r.title
-ORDER BY total_minutes DESC, r.id ASC;
+SELECT p.name, s.sold_on, s.qty
+FROM product AS p
+LEFT JOIN sale AS s
+  ON s.product_id = p.id
+ AND s.sold_on >= DATE '2026-04-01'
+ AND s.sold_on <  DATE '2026-05-01'
+ORDER BY p.id, s.id;
 ```
 
-**なぜ `WHERE` に `OR s.id IS NULL` を足すだけでは足りない？** それで戻るのは Docker入門だけです。DB設計には3月31日の記録があり、その記録の ID は空ではありません。`ON` に日付を含めれば、4月の記録がない時点でどちらも同じ扱いになります。
+| 商品 | 販売日 | 個数 |
+|---|---|---:|
+| パン | 2026-04-01 | 2 |
+| パン | 2026-04-30 | 1 |
+| 牛乳 | 2026-04-02 | 3 |
+| 卵 | NULL | NULL |
+| チーズ | NULL | NULL |
+
+卵とチーズは、どちらも4月の相手がいないため1行ずつ残ります。牛乳は4月に1行見つかるので、5月の販売の代わりに空の行が増えることはありません。
+
+## 4. 自分で5行を4商品にまとめる
+
+手順3を出発点に、商品ごとに販売番号を数え、個数を合計してください。合計が空なら0にし、手順1の順に並べます。
+
+<details>
+<summary>ヒント</summary>
+
+`GROUP BY` で商品ごとにまとめます。`COUNT(*)` と `COUNT(s.id)` のどちらを使うと、卵が0件になるでしょうか。`COALESCE(値, 0)` は値が `NULL` のときに0を返します。
 
 </details>
 
 <details>
-<summary>発展　Java の API では月の境界をどう渡す？</summary>
+<summary>答え合わせ</summary>
 
-API が受け取った月から、開始日と翌月の初日を Java の `LocalDate` で作ります。SQL 内の二つの日付リテラルを `?` に置き換え、JDBC の `PreparedStatement` に順に渡します。この `COUNT` と整数列の `SUM` は PostgreSQL では `bigint` を返すため、回数と合計分は Java の `long` にできます。
-
-```java
-YearMonth month = YearMonth.parse("2026-04");
-statement.setObject(1, month.atDay(1));
-statement.setObject(2, month.plusMonths(1).atDay(1));
+```sql
+SELECT p.name, COUNT(s.id) AS sale_count, COALESCE(SUM(s.qty), 0) AS units
+FROM product AS p
+LEFT JOIN sale AS s
+  ON s.product_id = p.id
+ AND s.sold_on >= DATE '2026-04-01'
+ AND s.sold_on <  DATE '2026-05-01'
+GROUP BY p.id, p.name
+ORDER BY units DESC, p.id ASC;
 ```
 
+販売番号がある行だけを数えると、卵とチーズは0件です。`SUM` の結果を0に変えられるのは、集計する組が残っているからです。
+
+手順2の `WHERE` に `OR s.id IS NULL` を足しても、戻るのは卵だけです。チーズは3月の販売番号15が入っているので、その条件にも合いません。
+
 </details>
-
-## 5. 月を変えて、同じ考え方を試す
-
-SQL の形はそのまま、対象期間だけを5月1日以上・6月1日未満に替えて実行してください。先頭の教材と、残り3件の順番を、実行前に書いてください。
 
 <details>
-<summary>答え合わせ（5月の予想を書いてから開く）</summary>
+<summary>発展　月を変えて使えるようにする</summary>
 
-先頭は Java設計（1回・10分）です。残りは合計0分なので ID の昇順で、SQL基礎、Docker入門、DB設計です。
+PostgreSQL の `PREPARE` で日付を一つ受け取る文を作れます。`$1` に対象月の初日を渡し、翌月の初日を計算します。
 
-4月と5月の違いを、期間の端、外部結合、集計、並び順の四つで説明できれば、この教材のゴールに届いています。
+```sql
+PREPARE month_bounds(date) AS
+SELECT $1 AS first_day, ($1 + INTERVAL '1 month')::date AS next_month;
+EXECUTE month_bounds(DATE '2026-02-01');
+DEALLOCATE month_bounds;
+```
+
+結果は2月1日と3月1日です。集計にも使うなら、手順4の開始日と終了日をこの二つの式に置き換えて文を準備します。
 
 </details>
 
-## 持ち帰る
+## 5. 条件を変えて試す
 
-最初に消えた2教材について、「記録が一度もない」と「今月だけ記録がない」をどちらも表示できる理由を、自分の言葉で説明してみてください。
+手順4の対象期間を5月1日以上・6月1日未満に変更します。先頭の商品と、残り3件の順を予想して実行してください。
 
-> 期間外の記録しかない教材を残すには、日付条件を `LEFT JOIN` の `ON` に置く。期間は開始日以上、翌月の初日未満で切る。同点は教材 ID で並べる。
+<details>
+<summary>5月の結果</summary>
 
-[第6回　インデックス](06-indexes.md) · [復習](../review.md)
+牛乳（1件・5個）が先頭です。残りはすべて0件・0個で、商品番号順にパン、卵、チーズです。
+
+</details>
+
+**見直すときの問い**　条件に合う相手がいなくても左側の行を残したいですか？ それなら相手を選ぶ条件を `ON` に置きます。結合後の行自体を除外したいときは `WHERE` を使います。
+
+[第3回　結合と集計](03-left-join.md) · [第6回　インデックス](06-indexes.md) · [応用問題](../review.md)

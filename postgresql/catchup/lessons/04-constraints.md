@@ -1,101 +1,114 @@
-# 第4回　0分の記録はどこで止める？
+# 第4回　制約で0と未入力を別々に防ぐ
 
-**約25分** ・ [開始時のデータ](00-setup.md#start-data) ・ psql の通常の状態（`study_lab=#`）で実行
+**目的**　注文を1件入れるには、登録済みの商品番号と1以上の数量が必要です。どの経路から登録してもこの条件が守られるよう、表にルール（制約）を付けます。
 
-第3回では未学習の教材を「0回・0分」と表示しました。では、時間が0分の記録を1件入れておいたらどうなるでしょう。`COUNT(s.id)` がその番号を数えるので、今度は「1回・0分」になってしまいます。
+## 1. 受け付ける値を決める
 
-このアプリでは実際に学習した時間を1分以上で記録します。画面で入力をチェックしても、ファイル取り込みや別の API から同じ表に書き込めます。そこで **どの経路で書いても守りたいルール** を DB の表に設定します。これが制約です。
+[新しい psql](../README.md#接続と再開) で実行します。商品はノート1種類、注文はまだ0件です。`quantity` は1件の注文で買う個数です。
 
-## 1. どんな入力を受け付けるか調べる
-
-次の2行を psql で1行ずつ実行します。`\d` は表の構造を表示する psql のコマンドです。末尾にセミコロンは付けません。
-
-```text
-\d study_session
-\d resource
+```sql
+CREATE TEMP TABLE product (
+  id integer PRIMARY KEY,
+  name text NOT NULL UNIQUE
+);
+CREATE TEMP TABLE orders (
+  id integer PRIMARY KEY,
+  product_id integer NOT NULL REFERENCES product(id),
+  quantity integer NOT NULL CHECK (quantity > 0)
+);
+INSERT INTO product VALUES (1, 'ノート');
 ```
 
-最初は `minutes` に注目します。列の横に `not null`、表の下のチェック制約に `minutes > 0` が見えます。なぜ2つ必要なのか、次の実験で確かめます。[表を作った SQL](../sql/init.sql) とも見比べてください。
+psql で `\d orders` と `\d product` を1行ずつ実行します。末尾のセミコロンは不要です。定義のどこに次のルールがあるか探します。
 
-| 制約 | この教材で守るルール |
+| 制約 | この例で守ること |
 |---|---|
-| PRIMARY KEY | 各行を、重複も NULL もない ID で特定できる |
-| FOREIGN KEY（REFERENCES） | 学習記録が指す教材は実在する |
-| NOT NULL | 日付や学習時間の欠落を防ぐ |
-| CHECK | 学習時間は正の数、教材レベルは 1〜5 |
-| UNIQUE | 同じ教材名の二重登録を防ぐ。この教材では教材名を一意にする |
+| PRIMARY KEY | 各行の番号に重複と未入力を許さない |
+| FOREIGN KEY（REFERENCES） | 注文が指す商品番号が商品の表に存在する |
+| UNIQUE | 商品名を重複させない |
+| CHECK | 数量が正の数という条件に反する値を拒む |
+| NOT NULL | 値が欠けた行を拒む |
 
-## 2. エラーから、破ったルールを特定する
+## 2. 一つずつ条件を破ってみる
 
-**この3文はすべてエラーが出たら成功です。** エラーの英文が長くても、まず下の表にある語を探します。`BEGIN` は付けず、1文ずつ実行します。psql は文ごとに自動で確定します。失敗した文は行を追加しません。
-
-**実験A**　実在する教材に、0分の記録を追加します。
+まず正しい注文を入れます。番号10の注文は商品1を2個買います。
 
 ```sql
-INSERT INTO study_session (resource_id, studied_on, minutes)
-VALUES (1, DATE '2026-04-03', 0);
+INSERT INTO orders VALUES (10, 1, 2);
 ```
 
-**実験B**　今度は時間を25分にしますが、教材番号を存在しない `-1` にします。
+次は**エラーが出れば成功**です。通常の psql で `BEGIN` を付けず、1文ずつ実行します。各文について、直すべき列を予想してください。
 
 ```sql
-INSERT INTO study_session (resource_id, studied_on, minutes)
-VALUES (-1, DATE '2026-04-03', 25);
+INSERT INTO orders VALUES (11, 1, 0);
 ```
-
-**実験C**　すでに登録済みの名前で、もう一つ教材を作ります。
 
 ```sql
-INSERT INTO resource (title) VALUES ('SQL基礎');
+INSERT INTO orders VALUES (12, 99, 2);
 ```
 
-| 実験 | 英語表示なら探す語 | 何を直せばよい？ |
+```sql
+INSERT INTO product VALUES (2, 'ノート');
+```
+
+```sql
+INSERT INTO orders VALUES (10, 1, 3);
+```
+
+<details>
+<summary>どのルールに違反した？</summary>
+
+| 入力 | エラーの手掛かり | 理由 |
 |---|---|---|
-| A | `check constraint` | `minutes` を1以上にする |
-| B | `foreign key constraint` | 先に存在する教材番号を確認する |
-| C | `unique constraint` | 登録済みの教材を使うか、別の名前を選ぶ |
+| 数量0 | check constraint | 0は正の数ではない |
+| 商品99 | foreign key constraint | 商品99がない |
+| 商品2 | unique constraint | ノートという名前がすでにある |
+| 注文10 | orders_pkey | 注文番号10は使用済み |
 
-いずれも行は追加されません。アプリケーションの入力チェックは、利用者に理由を返すために役立ちます。データベースの制約は、バッチや別の API から書いても同じルールを守らせます。重複チェックの `SELECT` と `INSERT` の間に別の接続が登録しても、一意制約が重複を検出します。
+失敗した行は追加されません。`SELECT * FROM orders;` で残っているのは最初の `10 | 1 | 2` だけです。
 
-## 3. 0分と未入力を区別する
+</details>
 
-`0` は数値ですが、`NULL` は値がない状態です。まず判定結果だけを取り出します。
+## 3. 未入力はどこで止まる？
+
+`0` は数値、`NULL` は値がない状態です。比較の結果がどう違うか実行します。`::integer` は整数型の指定、`IS UNKNOWN` は判定が不明かを調べる式です。
 
 ```sql
 SELECT 0 > 0 AS zero_ok, (NULL::integer > 0) IS UNKNOWN AS missing_is_unknown;
 ```
 
-`f | t` になります。1つ目は「0は0より大きい」が偽。2つ目は「未入力と0を比べた結果は不明か」が真です。`::integer` はここで扱う値が整数型であることを指定しています。
-
-次も**エラーになることを確認する実験**です。エラー文のどこに `not-null` が出ているかを探してください。
+`f | t` と出ます。0が正という判定は偽。未入力が正かどうかの判定は不明です。次の文も失敗します。エラー文を見て、どの制約が止めたか確かめてください。
 
 ```sql
-INSERT INTO study_session (resource_id, studied_on, minutes)
-VALUES (1, DATE '2026-04-03', NULL);
+INSERT INTO orders VALUES (13, 1, NULL);
 ```
 
-`CHECK (minutes > 0)` だけで、`minutes` の `NULL` を防げるでしょうか。予想してから、定義の `NOT NULL` の有無を見てください。
+**試してみる**　`CHECK (quantity > 0)` だけで未入力も防げるでしょうか。
 
 <details>
-<summary>答え合わせ（予想を書いてから開く）</summary>
+<summary>答えと切り分け用の実験</summary>
 
-防げません。PostgreSQL の `CHECK` は、式が偽のときに拒否します。`NULL > 0` は真偽が決まらないため、`CHECK` は通ります。必須の列には `NOT NULL` も指定します。`minutes` は `NOT NULL` と `CHECK` の両方があるので、欠落と 0 以下の両方を止めます。
+防げません。`CHECK` は式が偽のときだけ拒否します。不明なら通るため、上のエラーは `NOT NULL` によるものです。確認用にその制約を外した別の表を作ると、次の行は入ります。
+
+```sql
+CREATE TEMP TABLE check_only (quantity integer CHECK (quantity > 0));
+INSERT INTO check_only VALUES (NULL);
+SELECT COUNT(*), COUNT(quantity) FROM check_only;
+```
+
+結果は `1 | 0` です。行は1件、数量が入った行は0件です。
 
 </details>
 
-## 持ち帰る
+## 4. 自分で列を定義する
 
-**確認問題**　1回の記録を1〜1440分に限定するなら、`minutes` の定義をどうしますか。実際の表は変更せずに考えます。
+数量は必須で1〜100個、両端を含むものとします。新しい表に書く数量列の定義を考えてください。
 
 <details>
 <summary>定義の例</summary>
 
-`minutes integer NOT NULL CHECK (minutes BETWEEN 1 AND 1440)`。両端は範囲に含まれ、未入力は `NOT NULL` が止めます。
+`quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 100)`。未入力を拒む条件と、範囲を検査する条件を分けています。
 
 </details>
-
-次は、正しいデータだけを使っても、複数の書き込みの片方しか残らないと困る場合を扱います。
-
-> 制約は、アプリケーション以外の経路からもルールを守らせる。`CHECK` は式が偽のときだけ拒否するので、`NULL` を止めるには `NOT NULL` が要る。
 
 [第3回　結合と集計](03-left-join.md) · [第5回　トランザクション](05-transactions.md)

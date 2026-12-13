@@ -1,13 +1,28 @@
-# 復習
+# 応用問題と困ったときの調べ方
 
-## まず自分で作る　期間を1日に絞ったら？
+## 1日分の件数と合計を求める
 
-今度は月別の画面から「2026年4月2日」を選びました。[開始時のデータ](lessons/00-setup.md#start-data)で、その日に学習した時間を**全教材について**返してください。合計の多い順、同じなら教材番号の小さい順です。実行前に、先頭の教材名と、0分になる教材数をメモします。
+**課題**　2026年4月2日の来場者数を会場ごとに求めてください。全会場について、会場名、開催回数、合計人数を返します。当日開催のない会場は両方0です。合計人数の多い順、同じなら会場番号の小さい順に並べます。
+
+[新しい psql](README.md#接続と再開) で次を実行します。`hall` は1会場1行、`event` は1開催1行です。`hall_id` が会場の番号、`held_on` が開催日、`visitors` が各回の来場者数です。0人でも開催回数に含めます。
+
+```sql
+CREATE TEMP TABLE hall (id integer PRIMARY KEY, name text);
+CREATE TEMP TABLE event (id integer PRIMARY KEY, hall_id integer, held_on date, visitors integer);
+INSERT INTO hall VALUES (1, '東'), (2, '西'), (3, '南'), (4, '北');
+INSERT INTO event VALUES
+  (11, 1, DATE '2026-04-02', 15),
+  (12, 1, DATE '2026-04-02', 10),
+  (13, 2, DATE '2026-04-02', 0),
+  (14, 3, DATE '2026-04-01', 20);
+```
+
+まず、西と南の開催回数にどんな差があるか考えます。
 
 <details>
-<summary>ヒントが欲しいとき</summary>
+<summary>ヒント</summary>
 
-教材の表から始めます。記録側で必要なのは、その教材の記録で、かつ日付が4月2日の行です。日付条件をどこに書けば、記録のない教材も残るでしょうか。[仕上げの手順2と3](lessons/07-month-summary.md)を比べてみてください。
+会場の表を左にします。右の表からは会場番号と開催日の両方が一致する行を探します。開催の有無を判断できる列はどれでしょうか。
 
 </details>
 
@@ -15,36 +30,35 @@
 <summary>答えと、結果が違ったときの着眼点</summary>
 
 ```sql
-SELECT r.title, COALESCE(SUM(s.minutes), 0) AS total_minutes
-FROM resource AS r
-LEFT JOIN study_session AS s
-       ON s.resource_id = r.id
-      AND s.studied_on = DATE '2026-04-02'
-GROUP BY r.id, r.title
-ORDER BY total_minutes DESC, r.id ASC;
+SELECT h.name, COUNT(e.id) AS events, COALESCE(SUM(e.visitors), 0) AS total
+FROM hall AS h
+LEFT JOIN event AS e
+  ON e.hall_id = h.id AND e.held_on = DATE '2026-04-02'
+GROUP BY h.id, h.name
+ORDER BY total DESC, h.id ASC;
 ```
 
-| 教材 | 分 |
-|---|---:|
-| Java設計 | 40 |
-| SQL基礎 | 15 |
-| Docker入門 | 0 |
-| DB設計 | 0 |
+| 会場 | 開催回数 | 合計人数 |
+|---|---:|---:|
+| 東 | 2 | 25 |
+| 西 | 1 | 0 |
+| 南 | 0 | 0 |
+| 北 | 0 | 0 |
 
-- SQL基礎が40分なら、4月1日の25分も足しています。日付の条件を見直します。
-- 2教材しか残らない場合は、`INNER JOIN` や `WHERE` で行を消していないか確認します。
-- 4件あるのに2件が空欄なら、[第3回の合計の扱い](lessons/03-left-join.md)に戻ります。
+- 西には開催番号13があります。0人でも1回です。南は前日だけ、北は一度も開催されていません。
+- 南と北が消えたら [日付条件の位置](lessons/07-month-summary.md) を確認します。
+- 南や北も1回なら [何を数えているか](lessons/03-left-join.md#joined) を確認します。
 
 </details>
 
 ## 本を閉じて答える3問
 
-**1.** `LEFT JOIN` したのに、0回にしたかった教材が1回になる。最初にどこを見ますか。
+**1.** `LEFT JOIN` したのに、開催のない会場が1回になる。最初にどこを見ますか。
 
 <details>
 <summary>答え</summary>
 
-`COUNT` の引数を見ます。`COUNT(*)` は、記録がなくても残った左の行を数えます。0回にするには、右表の NULL ではない主キーを数えます。合計が空のときの `SUM` は `NULL` なので、0分には `COALESCE` が要ります。
+`COUNT` の引数を見ます。`COUNT(*)` は、記録がなくても残った左の行を数えます。0回にするには、右表の NULL ではない主キーを数えます。合計が空のときの `SUM` は `NULL` なので、合計を0にするには `COALESCE` が要ります。
 
 </details>
 
@@ -53,22 +67,22 @@ ORDER BY total_minutes DESC, r.id ASC;
 <details>
 <summary>答え</summary>
 
-更新0件も正常終了します。更新件数だけでは、対象が消えたのか、同時更新で条件を外れたのかを区別できません。理由を分けたいときは、API の仕様に応じて対象の存在や現在の状態も確認します。
+更新0件も正常終了します。更新件数だけでは、対象が消えたのか、同時更新で条件を外れたのかを区別できません。理由を分けたいときは、必要に応じて対象の存在や現在の状態も確認します。
 
 </details>
 
-**3.** 特定の教材の最新5件を速くしたい。複合インデックスの先頭列は何ですか。
+**3.** 会場番号で絞り、開催日と開催番号の降順で直近5件を取得する処理を速くしたい。複合インデックスの先頭列は何ですか。
 
 <details>
 <summary>答え</summary>
 
-教材 ID です。続けて、一覧の順に日付と ID を並べます。等価条件、並び順、件数制限を、一つの索引でまとめて扱えるかを考えます。
+会場番号です。例えば `(hall_id, held_on DESC, id DESC)` の順です。等価条件、並び順、件数制限を、一つの索引でまとめて扱えるかを考えます。
 
 </details>
 
 ## 回ごとの確認
 
-各回の題材を思い出し、答えを開く前に理由を一つ説明してみてください。
+気になる問いを選び、答えを開く前に理由を一つ説明してみてください。
 
 **第1回.** 同点の行まで順番をテストで比較したい。`ORDER BY` に何を含めますか。
 
@@ -88,7 +102,7 @@ ORDER BY total_minutes DESC, r.id ASC;
 
 </details>
 
-**第3回.** 記録のない教材を残し、回数0・合計0分にするには、結合と集計をどう書きますか。
+**第3回.** 開催のない会場を残し、回数0・合計0人にするには、結合と集計をどう書きますか。
 
 <details>
 <summary>答え</summary>
@@ -97,7 +111,7 @@ ORDER BY total_minutes DESC, r.id ASC;
 
 </details>
 
-**第4回.** `CHECK (minutes > 0)` は、`NULL` を拒否しますか。
+**第4回.** 0人を許す `CHECK (visitors >= 0)` は、`NULL` を拒否しますか。
 
 <details>
 <summary>答え</summary>
@@ -106,7 +120,7 @@ ORDER BY total_minutes DESC, r.id ASC;
 
 </details>
 
-**第5回.** 別の接続がまだ `COMMIT` していない更新は見えますか。待たされていた更新は、ロックが解けたあと何をしますか。
+**第5回.** 既定の `READ COMMITTED` で、別の接続がまだ `COMMIT` していない更新は見えますか。待たされていた更新は、ロックが解けたあと何をしますか。
 
 <details>
 <summary>答え</summary>
@@ -124,12 +138,12 @@ ORDER BY total_minutes DESC, r.id ASC;
 
 </details>
 
-**仕上げ.** 3月の記録しかない教材が、4月の集計から消える。日付条件はどこにありますか。
+**第7回.** 3月にだけ開催した会場が4月の集計から消えた。`LEFT JOIN` のあとに日付で絞った場合、何を見直しますか。
 
 <details>
 <summary>答え</summary>
 
-`WHERE` にあります。期間外だけの教材を残すには、日付条件を `LEFT JOIN` の `ON` に置きます。期間は開始日以上、翌月の初日未満です。
+期間外の開催しかない会場を残すには、日付条件を `LEFT JOIN` の `ON` に置きます。期間は開始日以上、翌月の初日未満です。
 
 </details>
 
@@ -137,11 +151,11 @@ ORDER BY total_minutes DESC, r.id ASC;
 
 | 表示・症状 | 確認すること |
 |---|---|
-| `relation "resource" does not exist` | `SELECT current_database();` で接続先を確認する。`study_lab` なら [sql/init.sql](sql/init.sql) を実行する。 |
-| `current transaction is aborted` | 開いたトランザクションの中で、前の SQL が失敗している。最初のエラーを読み、`ROLLBACK;` してから再実行する。 |
-| 教材が4件、記録が5件ではない | [sql/init.sql](sql/init.sql) を再実行して開始状態に戻す。途中の演習で確定してしまった変更も、このスクリプトで消える。 |
-| 同時更新の演習で入力が返ってこない | [第5回](lessons/05-transactions.md) の手順3を B で実行したなら、想定どおり待っている。A の画面で `COMMIT;` を実行する。 |
-| 第6回で `session_bench` がない | 一時テーブルは、作った psql の画面でだけ見える。索引の前後の `EXPLAIN` は、同じ接続で実行する。 |
+| `relation ... does not exist` | 接続を替えると一時テーブルは消える。同じ接続でその回の冒頭から表を作る。 |
+| `relation ... already exists` | 一時テーブルなら新しい接続で最初からやり直す。通常の表を使う第5回後半は作成者と用途を確認する。 |
+| `current transaction is aborted` | トランザクション内で前の SQL が失敗している。最初のエラーを読み、`ROLLBACK;` してからやり直す。 |
+| 同時更新の演習で入力が返ってこない | [第5回](lessons/05-transactions.md) 後半の B の更新は A の確定を待つ。A で `COMMIT;` する。 |
+| 実行計画が別画面に開く | `q` で psql に戻る。接続は閉じずに続ける。 |
 
 起動と切断は [準備](lessons/00-setup.md) に戻ります。プロンプトが `study_lab-#` のときは SQL の続きを待っています。Ctrl+C で取り消します。
 
