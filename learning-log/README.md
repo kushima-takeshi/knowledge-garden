@@ -6,7 +6,7 @@
 
 | 教材 | 最新の記録 | 再開位置 |
 |---|---|---|
-| PostgreSQL（[学習メモ](../postgresql/catchup/LEARNING-NOTES.md)） | [第4回　制約](2026/2026-12-12-postgresql-04.md) | [第5回　トランザクション](../postgresql/catchup/lessons/05-transactions.md) |
+| PostgreSQL（[学習メモ](../postgresql/catchup/LEARNING-NOTES.md)） | [第5回　トランザクション](2026/2026-12-13-postgresql-05.md) | [第6回　インデックス](../postgresql/catchup/lessons/06-indexes.md) |
 
 過去の記録を年別に探す　[2026年](2026/)
 
