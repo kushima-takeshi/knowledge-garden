@@ -1,93 +1,76 @@
-# 第1回　教材一覧の1ページ目に何を並べる？
+# 第1回　WHERE・ORDER BY・LIMIT で結果を切り分ける
 
-**約25分** ・ [準備と開始データ](00-setup.md#start-data) ・ psql で実行
+**目的**　200円以上の商品を高い順に2件ずつ表示します。同じ価格なら番号の小さい順です。2ページに分けても商品が重複しないよう、並び順を決めます。
 
-学習画面に「レベル2以上の教材を、難しい順に2件ずつ」表示します。「SQL基礎」と「DB設計」はどちらもレベル2です。2件目にどちらが入るか決めておかないと、ページを切り替えたときに同じ教材が再登場するかもしれません。
+## 1. どの行が候補になる？
 
-**今日のゴール**は、条件に合う3件を、重複も抜けもなく2ページに分けることです。まず表示件数を決める前に、どの行が候補になるかを調べます。
-
-## 1. 表から表示したい列を選ぶ
+[新しい psql](../README.md#接続と再開) で次を実行します。1行が1商品、`price` が円単位の価格です。
 
 ```sql
-SELECT id, title, level
-FROM resource;
+CREATE TEMP TABLE product (id integer PRIMARY KEY, name text, price integer);
+INSERT INTO product VALUES
+  (1, 'ノート', 200), (2, '定規', 300), (3, '鉛筆', 100), (4, 'ペン', 200);
+SELECT id, name, price FROM product;
 ```
 
-`resource` が教材の表です。`SELECT` には画面に必要な列を左から書きます。4行のうち、`level` が1の教材を探してください。この段階で行の順番は決まっていません。
-
-## 2. 条件に合わない教材を除く
+4行が返ります。ここでは順番は保証されません。次は条件だけを加えます。
 
 ```sql
-SELECT id, title, level
-FROM resource
-WHERE level >= 2;
+SELECT id, name, price FROM product WHERE price >= 200;
 ```
 
-`WHERE` は、1行ごとに「残す条件を満たすか」を判定します。`>=` は境界の2も含むので、Docker入門だけが外れ、3行になります。`> 2` に変えると Java設計だけが残ります。ここで **何を表示するか** が決まりました。
+`WHERE` は1行ずつ条件を調べます。`>=` は200円も含むので鉛筆だけが外れます。`>` に変えたらどの行が残りますか？
 
-## 3. 並べてから先頭の2行を取る
+<details>
+<summary>境界の答え合わせ</summary>
 
-難しいものを先にするには、`level` を大きい順（`DESC`）にします。同点なら教材番号が小さいほうを優先するルールにして、 `id` の小さい順（`ASC`）を使います。
+`> 200` はちょうど200円の2件も除くため、300円の定規だけが残ります。
 
-| 順位 | 教材 | level | id | 位置 |
-|---:|---|---:|---:|---|
-| 1 | Java設計 | 3 | 2 | 1ページ目 |
-| 2 | SQL基礎 | 2 | 1 | 1ページ目 |
-| 3 | DB設計 | 2 | 4 | 2ページ目 |
+</details>
 
-`ORDER BY` の列は左から比べます。まず `level` を比べ、同じときだけ `id` を使います。次を実行して、`LIMIT 2` で表のどこまでが返るかを確認します。
+## 2. 同じ価格の行に順番を付ける
+
+`ORDER BY` は左の列から比べます。価格は大きい順（`DESC`）、価格が同じときは番号の小さい順（`ASC`）です。
 
 ```sql
-SELECT id, title, level
-FROM resource
-WHERE level >= 2
-ORDER BY level DESC, id ASC
+SELECT id, name, price FROM product
+WHERE price >= 200
+ORDER BY price DESC, id ASC;
+```
+
+| id | name | price |
+|---:|---|---:|
+| 2 | 定規 | 300 |
+| 1 | ノート | 200 |
+| 4 | ペン | 200 |
+
+`price DESC` だけだとノートとペンの前後が決まりません。`id` は重複しないので、この表では2列目まで比べれば順番が決まります。
+
+## 3. 先頭から2件を取る
+
+```sql
+SELECT id, name, price FROM product
+WHERE price >= 200
+ORDER BY price DESC, id ASC
 LIMIT 2;
 ```
 
-実行結果が `Java設計 → SQL基礎` なら1ページ目は完成です。途中で `LIMIT 2` を外すときは、前の行の末尾に `;` を移してください。
+`LIMIT 2` は並んだ結果の先頭から最大2行を返します。定規とノートが出れば成功です。
 
-## 4. 自分で2ページ目を作る
-
-1. 同じ条件で、一覧の2ページ目（3件目以降）を出してください。読み飛ばす行数は `OFFSET` で指定します。
-2. 並び順を `level DESC` だけにすると、何が困るでしょうか。
+**試してみる**　`OFFSET` は先頭から読み飛ばす行数です。並び順は変えずに2ページ目を取得してください。次に、1ページ目で `id ASC` だけを `id DESC` に変えたら2件目は何になるか予想します。
 
 <details>
-<summary>答え合わせ（予想を書いてから開く）</summary>
-
-`OFFSET 2` は並べた結果の先頭2件を飛ばします。`WHERE` と `ORDER BY` は変えません。
+<summary>答え合わせ</summary>
 
 ```sql
-SELECT id, title, level
-FROM resource
-WHERE level >= 2
-ORDER BY level DESC, id ASC
+SELECT id, name, price FROM product
+WHERE price >= 200
+ORDER BY price DESC, id ASC
 LIMIT 2 OFFSET 2;
 ```
 
-先頭2件を読み飛ばした結果は、次の1行です。
-
-| id | title | level |
-|---:|---|---:|
-| 4 | DB設計 | 2 |
-
-レベルだけで並べると、同じレベルの2行の順番を SQL は保証しません。テストで順序まで比較する一覧には、一意に決まる並び順を指定します。データ自体がページ取得の間に変わると、`OFFSET` の境界も動きます。
+2件飛ばすのでペンだけが残ります。1ページ目の番号を降順にすると、200円の2件が入れ替わり、2件目がペンになります。ページ間でデータ自体が増減すれば、一意な順序でも `OFFSET` の境界は動きます。
 
 </details>
-
-## 持ち帰る
-
-**確認問題**　最初のページの `id ASC` だけを `id DESC` に変えると、2件目は何になりますか。
-
-<details>
-<summary>答えと理由</summary>
-
-DB設計です。レベル3の先頭は変わらず、レベル2の2件だけが入れ替わります。
-
-</details>
-
-第2回では、一覧に新しい教材を増やし、追加した1行を受け取ります。
-
-> 同点の行まで順番を固定するなら、`ORDER BY` に一意な列を最後まで含める。`OFFSET` は、読む前の行が変わると境界がずれる。
 
 [準備](00-setup.md) · [第2回　更新](02-returning.md)

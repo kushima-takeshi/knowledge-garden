@@ -1,6 +1,6 @@
 # PostgreSQL実践入門
 
-4教材を登録したのに、月別の学習画面に2教材しか表示されない。どこで消えたのか、SQL を少しずつ変えて確かめます。初めてなら[完成させたい一覧と進め方](README.md)を開いてください。下の表から各回に直接戻れます。
+[使い方・接続・進捗](README.md)を確認するか、試したい回を直接開いてください。必要な表は各回の冒頭で作れます。
 
 | 回 | ファイル |
 |---|---|
@@ -11,5 +11,5 @@
 | 第4回　制約 | [lessons/04-constraints.md](lessons/04-constraints.md) |
 | 第5回　トランザクション | [lessons/05-transactions.md](lessons/05-transactions.md) |
 | 第6回　インデックス | [lessons/06-indexes.md](lessons/06-indexes.md) |
-| 仕上げ | [lessons/07-month-summary.md](lessons/07-month-summary.md) |
+| 第7回　期間を指定した集計 | [lessons/07-month-summary.md](lessons/07-month-summary.md) |
 | 復習 | [review.md](review.md) |
