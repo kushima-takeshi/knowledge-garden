@@ -49,4 +49,4 @@
 
 ## エージェントとの連携
 
-[使い方と初回設定](docs/agent-setup.md) ・ [教材の更新手順](AGENTS.md)
+[使い方と初回設定](docs/agent-setup.md) ・ [教材の更新手順](AGENTS.md) ・ [作成基準](docs/material-guidelines.md) ・ [レビュー基準](docs/material-review.md)
