@@ -41,6 +41,15 @@ class BotTests(unittest.TestCase):
                 patch("bot.history", return_value=prior):
             return bot.payload("7", self.review)
 
+    @patch("score.gh")
+    def test_log_record(self, gh):
+        line = "verify\t教材を検証\t2026-12-15T09:00:00Z MATERIAL_CHECKS_V1 " + json.dumps(self.data)
+        gh.return_value = "ignored MATERIAL_CHECKS_V1 {}\n" + line
+        self.assertEqual(score.run_record(1), self.data)
+        gh.return_value = line + "\n" + line
+        with self.assertRaises(ValueError):
+            score.run_record(1)
+
     def test_no_approval_or_changes_requested(self):
         for outcome in ("ok", "failed", "pending"):
             self.data["checks"]["lesson"][0][1] = outcome

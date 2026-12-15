@@ -52,14 +52,32 @@ def latest_run(info):
                                         for p in r["pull_requests"])), None)
 
 
+def run_record(run_id):
+    # A GitHub-hosted runner log and a downloadable artifact carry the same JSON.
+    try:
+        log = gh("run", "view", str(run_id), "--log")
+    except subprocess.CalledProcessError:
+        log = ""
+    marker = " MATERIAL_CHECKS_V1 "
+    records = [line.split(marker, 1)[1] for line in log.splitlines()
+               if "\t教材を検証\t" in line and marker in line]
+    if len(records) > 1:
+        raise ValueError("検証結果が重複しています")
+    if records:
+        return json.loads(records[0])
+    with tempfile.TemporaryDirectory() as folder:
+        # Some CLI versions include a temporary signed URL in error output.
+        subprocess.run(["gh", "run", "download", str(run_id), "-n", "material-checks", "-D", folder],
+                       check=True, stderr=subprocess.DEVNULL)
+        return json.loads((Path(folder) / "material-checks.json").read_text())
+
+
 def evidence(pr):
     info = pr_info(pr)
     run = latest_run(info)
     if not run or run["status"] != "completed" or run["conclusion"] not in ("success", "failure"):
         raise ValueError("最新の検証が完了していません")
-    with tempfile.TemporaryDirectory() as folder:
-        gh("run", "download", str(run["id"]), "-n", "material-checks", "-D", folder)
-        data = json.loads((Path(folder) / "material-checks.json").read_text())
+    data = run_record(run["id"])
     if data["head"] != info["head"]["sha"] or data["base"] != info["base"]["sha"]:
         raise ValueError("PR と検証対象の版が異なります。最新の main を取り込んでください")
     if run["conclusion"] == "failure" and all(
