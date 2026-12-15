@@ -120,7 +120,7 @@ def main():
         raise SystemExit("対象コミットが変わりました")
     data["checks"] = {key: verify(key, files) for key, files in data["units"].items()}
     (TEMP / "material-checks.json").write_text(json.dumps(data, ensure_ascii=False, indent=2))
-    summary(f"## Codex 採点待ち · {data['head'][:12]}\n\n検証結果は material-checks に保存。")
+    summary(f"## 自動採点待ち · {data['head'][:12]}\n\n検証結果は material-checks に保存。")
     for key, checks in data["checks"].items():
         for label, status in checks:
             summary(f"- `{key}` {label} — {status}")

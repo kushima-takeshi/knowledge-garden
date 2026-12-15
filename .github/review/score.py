@@ -35,19 +35,34 @@ def gh(*args):
     return subprocess.check_output(["gh", *args], text=True)
 
 
+def pr_info(pr):
+    if not str(pr).isdecimal():
+        raise ValueError("PR 番号が必要です")
+    info = json.loads(gh("api", f"repos/{{owner}}/{{repo}}/pulls/{pr}"))
+    if info["state"] != "open" or info["base"]["ref"] != "main" or info["number"] != int(pr):
+        raise ValueError("対象は main 向けの開いている PR に限ります")
+    return info
+
+
+def latest_run(info):
+    path = ("repos/{owner}/{repo}/actions/workflows/material-checks.yml/runs"
+            f"?event=pull_request&head_sha={info['head']['sha']}&per_page=100")
+    runs = json.loads(gh("api", path))["workflow_runs"]
+    return next((r for r in runs if any(p["number"] == info["number"]
+                                        for p in r["pull_requests"])), None)
+
+
 def evidence(pr):
-    info = json.loads(gh("pr", "view", pr, "--json", "headRefOid,baseRefOid"))
-    runs = json.loads(gh("run", "list", "--workflow", "material-checks.yml", "--event",
-                         "pull_request", "--commit", info["headRefOid"], "--limit", "1",
-                         "--json", "databaseId,status,conclusion"))
-    if not runs or runs[0]["status"] != "completed" or runs[0]["conclusion"] not in ("success", "failure"):
+    info = pr_info(pr)
+    run = latest_run(info)
+    if not run or run["status"] != "completed" or run["conclusion"] not in ("success", "failure"):
         raise ValueError("最新の検証が完了していません")
     with tempfile.TemporaryDirectory() as folder:
-        gh("run", "download", str(runs[0]["databaseId"]), "-n", "material-checks", "-D", folder)
+        gh("run", "download", str(run["id"]), "-n", "material-checks", "-D", folder)
         data = json.loads((Path(folder) / "material-checks.json").read_text())
-    if data["head"] != info["headRefOid"] or data["base"] != info["baseRefOid"]:
+    if data["head"] != info["head"]["sha"] or data["base"] != info["base"]["sha"]:
         raise ValueError("PR と検証対象の版が異なります。最新の main を取り込んでください")
-    if runs[0]["conclusion"] == "failure" and all(
+    if run["conclusion"] == "failure" and all(
             s == "ok" for rows in data["checks"].values() for _, s in rows):
         raise ValueError("Actions 失敗の原因を確認してください")
     return data

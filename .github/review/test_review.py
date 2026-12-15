@@ -101,7 +101,8 @@ class ScoreTests(unittest.TestCase):
         self.assertIn("`lesson` — 合格", report)
         self.assertIn("`other` — 不合格", report)
 
-    @patch("score.gh", side_effect=['{"headRefOid":"a","baseRefOid":"b"}', "[]"])
-    def test_missing_run(self, _):
+    @patch("score.latest_run", return_value=None)
+    @patch("score.pr_info", return_value={})
+    def test_missing_run(self, *_):
         with self.assertRaises(ValueError):
             score.evidence("12")
