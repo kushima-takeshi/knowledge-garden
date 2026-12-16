@@ -2,6 +2,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -29,6 +30,9 @@ class NoticeTests(unittest.TestCase):
                        "checks": {"lesson": [["sample", "ok"]]}}
         self.reviews = ""
         self.posts = []
+        self.submissions = []
+        self.login = notice.REPO.split("/")[0]
+        self.review_url = f"https://github.com/{notice.REPO}/pull/7#pullrequestreview-123"
         self.existing = ""
         self.latest = self.run.copy()
 
@@ -36,13 +40,23 @@ class NoticeTests(unittest.TestCase):
         stub.start()
         self.addCleanup(stub.stop)
 
-    def gh(self, cmd, path, *args):
+    def gh(self, cmd, path, *args, stdin=None):
         if (cmd, path) == ("repo", "view"):
             return notice.REPO
         if (cmd, path) == ("run", "view"):
             self.assertEqual(args[0], "42")
             return "verify\t教材を検証\tdate MATERIAL_CHECKS_V1 " + json.dumps(self.record)
         self.assertEqual(cmd, "api")
+        if path == "user":
+            return self.login
+        if path == f"repos/{notice.REPO}/pulls/7/reviews":
+            self.assertEqual(args, ("--method", "POST", "--input", "-"))
+            submitted = json.loads(stdin)
+            self.submissions.append(submitted)
+            self.reviews = json.dumps([self.login, submitted["commit_id"],
+                                       submitted["body"].splitlines()[0]])
+            return json.dumps(dict(state="COMMENTED", commit_id=submitted["commit_id"],
+                                   user={"login": self.login}, html_url=self.review_url))
         if path.endswith("/pulls/7/reviews?per_page=100"):
             return self.reviews
         if path.endswith("/jobs"):
@@ -116,9 +130,7 @@ class NoticeTests(unittest.TestCase):
         self.assertEqual(result, code, err.getvalue())
         return out.getvalue()
 
-    def test_notification_to_review(self):
-        notice.notify(self.run)
-        self.comment["body"] = self.posts[0]
+    def completed_sheet(self):
         sheet = json.loads(self.invoke("7"))
         self.assertEqual(sheet["評価"], "初回")
         sheet["担当モデルと版"] = "テスト"
@@ -126,18 +138,73 @@ class NoticeTests(unittest.TestCase):
             for group in sheet["教材"]["lesson"][axis].values():
                 for pair in group.values():
                     pair[:] = [5, ""]
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "scores.json"
-            path.write_text(json.dumps(sheet))
-            result = json.loads(self.invoke("7", str(path)))
-            self.assertEqual(result["action"], "COMMENT")
-            self.assertEqual(result["commit_id"], self.sha)
-            self.assertIn("合格", result["review"])
-            self.reviews = json.dumps([notice.REPO.split("/")[0], self.sha,
-                                       result["review"].splitlines()[0]])
-            self.assertEqual(self.invoke("7", str(path)), "")
-            self.assertEqual(self.invoke("7"), "")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "scores.json"
+        path.write_text(json.dumps(sheet))
+        return str(path)
+
+    def test_notification_to_review(self):
+        notice.notify(self.run)
+        self.comment["body"] = self.posts[0]
+        path = self.completed_sheet()
+        result = json.loads(self.invoke("7", path))
+        self.assertIn("合格", result["review"])
+        self.assertFalse(self.submissions)
+        self.assertEqual(self.invoke("7", path, "--post").strip(), self.review_url)
+        self.assertEqual(self.invoke("7", path, "--post"), "")
+        self.assertEqual(self.invoke("7"), "")
+        self.assertEqual(self.submissions, [
+            {"event": "COMMENT", "commit_id": self.sha, "body": result["review"]}])
         self.assertEqual(len(self.posts), 1)
+
+    def test_post_requires_notice_and_scores(self):
+        with redirect_stderr(StringIO()):
+            self.assertEqual(score.main(["7", "scores.json", "--post"]), 2)
+        self.assertEqual(self.invoke("7", "--post", code=2), "")
+        self.assertEqual(self.invoke("record.json", "scores.json", "--post", code=2), "")
+        self.comment["user"]["login"] = "someone"
+        self.assertEqual(self.invoke("7", "scores.json", "--post"), "")
+        self.assertFalse(self.submissions)
+
+    def test_post_rejects_wrong_user_or_superseded_run(self):
+        path = self.completed_sheet()
+        with patch.object(self, "login", "another-user"):
+            self.assertEqual(self.invoke("7", path, "--post", code=2), "")
+        with patch("notice.latest_run", side_effect=[self.run, dict(self.run, run_attempt=2)]):
+            self.assertEqual(self.invoke("7", path, "--post", code=2), "")
+        self.assertFalse(self.submissions)
+
+    def test_invalid_sheet_or_unsafe_body_is_not_posted(self):
+        path = Path(self.completed_sheet())
+        sheet = json.loads(path.read_text())
+        for change in ({"head": "old"}, {"作成ツール": "@invalid"}, {"教材": {}}):
+            path.write_text(json.dumps({**sheet, **change}))
+            self.assertEqual(self.invoke("7", str(path), "--post", code=2), "")
+        self.assertFalse(self.submissions)
+
+    def test_review_response_must_match_target(self):
+        response = dict(state="COMMENTED", user={"login": self.login},
+                        html_url=self.review_url, commit_id="other")
+        with patch("notice.gh", return_value=json.dumps(response)) as gh:
+            with self.assertRaises(ValueError):
+                score.post_review(dict(pr_number=7, commit_id=self.sha, review="テスト"))
+            gh.assert_called_once()
+
+    def test_post_failure_never_retries(self):
+        path = self.completed_sheet()
+        original = self.gh
+
+        def lost_response(*args, **kwargs):
+            response = original(*args, **kwargs)
+            if "POST" in args:
+                raise subprocess.CalledProcessError(1, "gh")
+            return response
+
+        with patch("notice.gh", side_effect=lost_response):
+            self.assertEqual(self.invoke("7", path, "--post", code=2), "")
+        self.assertEqual(self.invoke("7", path, "--post"), "")
+        self.assertEqual(len(self.submissions), 1)
 
     def test_new_commit_gets_reassessment(self):
         self.reviews = json.dumps([notice.REPO.split("/")[0], "old", score.MARKER.format("old")])
