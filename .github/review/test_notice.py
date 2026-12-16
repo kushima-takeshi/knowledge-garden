@@ -1,8 +1,13 @@
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import notice
+import score
 
 
 class NoticeTests(unittest.TestCase):
@@ -20,16 +25,26 @@ class NoticeTests(unittest.TestCase):
                             body=notice.body(self.sha, 42, "success"))
         self.step = {"name": "教材を検証", "conclusion": "success"}
         self.saved = [{"name": "material-checks", "expired": False}]
+        self.record = {"head": self.sha, "base": "base", "units": {"lesson": ["lesson.md"]},
+                       "checks": {"lesson": [["sample", "ok"]]}}
+        self.reviews = ""
         self.posts = []
         self.existing = ""
         self.latest = self.run.copy()
 
-        stub = patch("score.gh", side_effect=self.gh)
+        stub = patch("notice.gh", side_effect=self.gh)
         stub.start()
         self.addCleanup(stub.stop)
 
     def gh(self, cmd, path, *args):
+        if (cmd, path) == ("repo", "view"):
+            return notice.REPO
+        if (cmd, path) == ("run", "view"):
+            self.assertEqual(args[0], "42")
+            return "verify\t教材を検証\tdate MATERIAL_CHECKS_V1 " + json.dumps(self.record)
         self.assertEqual(cmd, "api")
+        if path.endswith("/pulls/7/reviews?per_page=100"):
+            return self.reviews
         if path.endswith("/jobs"):
             return json.dumps({"jobs": [{"name": "verify", "steps": [self.step]}]})
         if path.endswith("/artifacts"):
@@ -50,7 +65,7 @@ class NoticeTests(unittest.TestCase):
     def test_success_only_once_and_comment_validation(self):
         notice.notify(self.run)
         self.assertEqual(self.posts, [self.comment["body"]])
-        self.assertEqual(notice.from_comment(7, 321), self.sha)
+        self.assertEqual(notice.from_comment(7, 321), (self.pr, self.run))
         self.existing = json.dumps(self.posts[0])
         notice.notify(self.run)
         self.assertEqual(len(self.posts), 1)
@@ -93,3 +108,46 @@ class NoticeTests(unittest.TestCase):
         self.comment["user"]["login"] = notice.AUTHOR
         self.comment["body"] += "\nextra"
         self.assertIsNone(notice.from_comment(7, 321))
+
+    def invoke(self, *args, code=0):
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            result = score.main([*args, "--comment-id", "321"])
+        self.assertEqual(result, code, err.getvalue())
+        return out.getvalue()
+
+    def test_notification_to_review(self):
+        notice.notify(self.run)
+        self.comment["body"] = self.posts[0]
+        sheet = json.loads(self.invoke("7"))
+        self.assertEqual(sheet["評価"], "初回")
+        sheet["担当モデルと版"] = "テスト"
+        for axis in score.AXES:
+            for group in sheet["教材"]["lesson"][axis].values():
+                for pair in group.values():
+                    pair[:] = [5, ""]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scores.json"
+            path.write_text(json.dumps(sheet))
+            result = json.loads(self.invoke("7", str(path)))
+            self.assertEqual(result["action"], "COMMENT")
+            self.assertEqual(result["commit_id"], self.sha)
+            self.assertIn("合格", result["review"])
+            self.reviews = json.dumps([notice.REPO.split("/")[0], self.sha,
+                                       result["review"].splitlines()[0]])
+            self.assertEqual(self.invoke("7", str(path)), "")
+            self.assertEqual(self.invoke("7"), "")
+        self.assertEqual(len(self.posts), 1)
+
+    def test_new_commit_gets_reassessment(self):
+        self.reviews = json.dumps([notice.REPO.split("/")[0], "old", score.MARKER.format("old")])
+        self.assertEqual(json.loads(self.invoke("7"))["評価"], "再評価")
+
+    def test_wrong_or_outdated_notification(self):
+        self.assertEqual(self.invoke("8"), "")
+        self.latest["id"] = 43
+        self.assertEqual(self.invoke("7"), "")
+        self.latest["id"] = 42
+        self.record["base"] = "stale"
+        self.assertEqual(self.invoke("7", code=2), "")
+        self.assertEqual(self.invoke("record.json", code=2), "")
