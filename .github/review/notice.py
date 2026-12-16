@@ -10,8 +10,8 @@ AUTHOR = "github-actions[bot]"
 SIGNAL = "material-review-ready"
 
 
-def gh(*args):
-    return subprocess.check_output(["gh", *args], text=True)
+def gh(*args, stdin=None):
+    return subprocess.check_output(["gh", *args], input=stdin, text=True)
 
 
 def pr_info(pr):

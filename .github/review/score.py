@@ -1,4 +1,4 @@
-"""Prepare a worksheet, local report or commit-bound COMMENT. Never post or merge."""
+"""Prepare a worksheet or report. Publish a verified COMMENT only with --post."""
 import argparse
 import json
 from pathlib import Path
@@ -10,6 +10,7 @@ import tempfile
 import notice
 
 MARKER = "<!-- knowledge-garden:material-review:{} -->"
+REVIEWER = notice.REPO.split("/")[0]
 RUBRIC = Path(__file__).resolve().parents[2] / "docs/material-review.md"
 AXES = ("教材品質", "個人適合性")
 VERSION = "v0.1"
@@ -43,7 +44,7 @@ def history(pr):
     result = []
     for line in rows.splitlines():
         login, sha, first = json.loads(line)
-        if login == notice.REPO.split("/")[0] and first == MARKER.format(sha):
+        if login == REVIEWER and first == MARKER.format(sha):
             result.append(sha)
     return result
 
@@ -180,13 +181,32 @@ def payload(pr, data, review):
             "action": "COMMENT", "review": MARKER.format(sha) + "\n" + report}
 
 
+def post_review(result):
+    pr, sha = result["pr_number"], result["commit_id"]
+    request = {"commit_id": sha, "event": "COMMENT", "body": result["review"]}
+    # Keep the review out of command arguments. Never retry an ambiguous write.
+    try:
+        response = json.loads(notice.gh(
+            "api", f"repos/{notice.REPO}/pulls/{pr}/reviews", "--method", "POST",
+            "--input", "-", stdin=json.dumps(request, ensure_ascii=False)))
+        if (response["state"] == "COMMENTED" and response["commit_id"] == sha
+                and response["user"]["login"] == REVIEWER and response["html_url"]):
+            return response["html_url"]
+    except (subprocess.CalledProcessError, OSError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError("投稿結果を確認できません。再実行前に PR の履歴を確認してください") from exc
+    raise ValueError("投稿結果が対象レビューと一致しません。PR の履歴を確認してください")
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("source", help="PR番号または動作確認用の検証結果JSON")
     parser.add_argument("scores", type=Path, nargs="?")
     parser.add_argument("--comment-id", type=int, help="完了通知を照合して採点用紙または投稿用 JSON を作成")
+    parser.add_argument("--post", action="store_true", help="集計後に対象コミットへ COMMENT を投稿する")
     args = parser.parse_args(argv)
     try:
+        if args.post and (args.comment_id is None or not args.scores):
+            raise ValueError("--post には PR 番号、記入済みの採点用紙、--comment-id が必要です")
         prior = []
         if args.comment_id is not None:
             if not args.source.isdecimal():
@@ -219,7 +239,13 @@ def main(argv=None):
 
         review = json.loads(args.scores.read_text())
         if args.comment_id is not None:
-            print(json.dumps(payload(pr, data, review), ensure_ascii=False))
+            if args.post:
+                if notice.gh("api", "user", "--jq", ".login").strip() != REVIEWER:
+                    raise ValueError("投稿者が採点履歴の確認対象と一致しません")
+                if not notice.current(info, run):
+                    raise ValueError("検証結果が更新されました")
+            result = payload(pr, data, review)
+            print(post_review(result) if args.post else json.dumps(result, ensure_ascii=False))
             return 0
         passed, report = render(data, review)
         print(report)
