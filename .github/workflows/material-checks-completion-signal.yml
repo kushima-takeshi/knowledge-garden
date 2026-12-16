@@ -1,0 +1,76 @@
+name: Material checks completion signal
+on:
+  workflow_run:
+    workflows: ["Material checks"]
+    types: [completed]
+permissions:
+  actions: read
+  pull-requests: write
+concurrency:
+  group: material-checks-signal-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}
+  cancel-in-progress: false
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Post a verified completion signal
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          async function relay(event, api, log) {
+            const run = event.workflow_run;
+            const repo = event.repository;
+            const marker = "<!-- knowledge-garden:material-checks-complete:v1 -->";
+            const skip = (reason) => log(reason);
+            if (event.action !== "completed" || repo?.full_name !== "kushima-takeshi/knowledge-garden" ||
+                run?.repository?.id !== repo.id || run.name !== "Material checks" ||
+                run.path?.split("@")[0] !== ".github/workflows/material-checks.yml" ||
+                run.event !== "pull_request" || run.status !== "completed" ||
+                !["success", "failure"].includes(run.conclusion) || !/^[a-f0-9]{40}$/.test(run.head_sha) ||
+                !Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt)) return skip("Not a matching completed run");
+            const candidates = (run.pull_requests ?? []).filter(p => p.base?.repo?.id === repo.id);
+            if (candidates.length !== 1 || !Number.isSafeInteger(candidates[0].number)) return skip("No unique pull request association");
+            const number = candidates[0].number;
+            const current = () => api("GET", "/pulls/" + number);
+            const matches = p => p.state === "open" && p.base?.ref === repo.default_branch &&
+              p.head?.sha === run.head_sha && Date.parse(p.created_at) >= Date.parse("2026-12-16T04:19:09Z");
+            if (!matches(await current())) return skip("PR is closed, stale, or predates rollout");
+            const {jobs} = await api("GET", "/actions/runs/" + run.id + "/attempts/" + run.run_attempt + "/jobs?per_page=100");
+            if (!jobs?.some(j => j.steps?.some(s => s.name === "教材を検証" && s.status === "completed" &&
+              ["success", "failure"].includes(s.conclusion)))) return skip("Material validation did not run to completion");
+            for (let page = 1; ; page++) {
+              const comments = await api("GET", "/issues/" + number + "/comments?per_page=100&page=" + page);
+              if (comments.some(c => c.user?.login === "github-actions[bot]" && c.user?.type === "Bot" &&
+                c.body?.startsWith(marker + "\n"))) return skip("Completion already signalled for this PR");
+              if (comments.length < 100) break;
+            }
+            if (!matches(await current())) return skip("PR changed while validating the event");
+            const body = [
+              marker,
+              "教材の検証が完了しました（" + (run.conclusion === "success" ? "成功" : "失敗") + "）。",
+              "https://github.com/" + repo.full_name + "/actions/runs/" + run.id + "/attempts/" + run.run_attempt,
+              "対象コミット: `" + run.head_sha + "`"
+            ].join("\n");
+            await api("POST", "/issues/" + number + "/comments", {body});
+            log("Posted the completion signal");
+          }
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+          async function api(method, path, body) {
+            const res = await fetch(process.env.GITHUB_API_URL + "/repos/" + process.env.GITHUB_REPOSITORY + path, {
+              method,
+              headers: {
+                authorization: "Bearer " + process.env.GH_TOKEN,
+                accept: "application/vnd.github+json",
+                "content-type": "application/json"
+              },
+              ...(body === undefined ? {} : {body: JSON.stringify(body)})
+            });
+            if (!res.ok) throw Error(method + " " + path + " returned HTTP " + res.status);
+            return res.json();
+          }
+          relay(event, api, console.log).catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
