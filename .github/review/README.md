@@ -2,7 +2,7 @@
 
 1. **GitHub Actions** が [Material checks](../workflows/material-checks.yml) で教材を検証し、結果を保存する。[Material review notice](../workflows/material-ready.yml) が [notice.py](notice.py) で対象コミットに完了コメントを1件残す。
 2. **Dot** が完了コメントの PR 番号とコメント ID をレビュー担当に渡す。定期監視は不要。通知を逃したら、対象 PR の完了コメントから同じ手順で再開できる。
-3. **Codex** が[レビュー基準](../../docs/material-review.md)に沿って採点し、理由と改善案を書く。[score.py](score.py) が通知元と採点履歴を照合し、教材ごとに集計する。レビュー担当が内容を確認して GitHub に投稿する。
+3. **Codex** が[レビュー基準](../../docs/material-review.md)に沿って採点し、理由と改善案を書く。[score.py](score.py) が通知元と採点履歴を照合し、教材ごとに集計する。Codex が投稿内容を確認し、対象 PR にレビューを投稿する。
 
 Actions に OpenAI の API キーは不要。Dot の設定はリポジトリの外にある。対象は `kushima-takeshi/knowledge-garden` の PR への新規コメント。起動条件を絞れる場合は投稿者を `github-actions[bot]`、本文に含む文字列を `material-review-ready` にすると、通常の会話での起動を減らせる。
 
@@ -37,7 +37,11 @@ python3 .github/review/score.py 12 "$tmp/scores.json" --comment-id 345
 
 通知、検証結果、投稿履歴、対象コミットを再確認し、両軸の点数と判定を含む投稿用 JSON を出力する。空の出力やエラーなら投稿しない。PR が更新された場合は、新しい通知からやり直す。
 
-機密情報、個人情報、学習記録の引用や不要なメンションがないことを確認し、出力された `commit_id` に対して GitHub 連携で `COMMENT` レビューを1件投稿する。初回のレビューを残し、再評価は新しいコミットに投稿する。自動承認、変更要求、自動修正、自動マージは行わない。
+**完了通知からの自動採点では、本人への再確認なしで投稿する。** 対象は `kushima-takeshi/knowledge-garden` の教材 PR に限る。依頼に非公開・投稿禁止の指定がある場合は投稿しない。
+
+1. Codex が `score.py` の出力を確認する。機密情報、個人情報、学習記録の引用や不要なメンションが含まれていれば投稿を保留する。
+2. GitHub 連携で出力の `commit_id` に対して `COMMENT` レビューを1件投稿する。初回のレビューを残し、再評価は新しいコミットに投稿する。自動承認、変更要求、自動修正、自動マージは行わない。
+3. 投稿したレビューの URL を依頼元に返す。集計や投稿ができなければ、未投稿であることと原因を伝える。投稿結果が不明な場合は、再試行の前に同じコミットの投稿履歴を確認する。
 
 ## 手動で採点結果だけを確認する
 
