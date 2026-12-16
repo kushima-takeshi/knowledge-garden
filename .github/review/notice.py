@@ -3,12 +3,32 @@ import json
 import os
 from pathlib import Path
 import re
-
-import score
+import subprocess
 
 REPO = "kushima-takeshi/knowledge-garden"
 AUTHOR = "github-actions[bot]"
 SIGNAL = "material-review-ready"
+
+
+def gh(*args):
+    return subprocess.check_output(["gh", *args], text=True)
+
+
+def pr_info(pr):
+    if not str(pr).isdecimal():
+        raise ValueError("PR 番号が必要です")
+    info = json.loads(gh("api", f"repos/{REPO}/pulls/{pr}"))
+    if info["state"] != "open" or info["base"]["ref"] != "main" or info["number"] != int(pr):
+        raise ValueError("対象は main 向けの開いている PR に限ります")
+    return info
+
+
+def latest_run(info):
+    path = (f"repos/{REPO}/actions/workflows/material-checks.yml/runs"
+            f"?event=pull_request&head_sha={info['head']['sha']}&per_page=100")
+    runs = json.loads(gh("api", path))["workflow_runs"]
+    return next((r for r in runs if any(p["number"] == info["number"]
+                                        for p in r["pull_requests"])), None)
 
 
 def body(sha, run_id, result):
@@ -24,12 +44,12 @@ def verified_result(run):
             or not re.fullmatch("[0-9a-f]{40}", run["head_sha"])):
         return None
     path = f"repos/{REPO}/actions/runs/{int(run['id'])}"
-    jobs = json.loads(score.gh("api", path + "/jobs"))["jobs"]
+    jobs = json.loads(gh("api", path + "/jobs"))["jobs"]
     checks = [s["conclusion"] for job in jobs if job["name"] == "verify"
               for s in job["steps"] if s["name"] == "教材を検証"]
     if checks not in (["success"], ["failure"]):
         return None
-    artifacts = json.loads(score.gh("api", path + "/artifacts"))["artifacts"]
+    artifacts = json.loads(gh("api", path + "/artifacts"))["artifacts"]
     if not any(a["name"] == "material-checks" and not a["expired"] for a in artifacts):
         return None
     return checks[0]
@@ -39,15 +59,15 @@ def current(info, run):
     if (info["state"] != "open" or info["base"]["ref"] != "main"
             or info["head"]["sha"] != run["head_sha"]):
         return False
-    latest = score.latest_run(info)
+    latest = latest_run(info)
     return bool(latest and latest["id"] == run["id"]
                 and latest["run_attempt"] == run["run_attempt"]
                 and latest["status"] == "completed")
 
 
 def already_sent(pr, sha):
-    rows = score.gh("api", f"repos/{REPO}/issues/{pr}/comments?per_page=100", "--paginate",
-                    "--jq", '.[] | select(.user.login == "github-actions[bot]") | .body | @json')
+    rows = gh("api", f"repos/{REPO}/issues/{pr}/comments?per_page=100", "--paginate",
+              "--jq", '.[] | select(.user.login == "github-actions[bot]") | .body | @json')
     return any(f"`{SIGNAL}`" in row and f"`{sha}`" in row for row in rows.splitlines())
 
 
@@ -62,27 +82,27 @@ def notify(run):
         sha = run["head_sha"]
         if already_sent(pr, sha):
             continue
-        info = json.loads(score.gh("api", f"repos/{REPO}/pulls/{pr}"))
+        info = json.loads(gh("api", f"repos/{REPO}/pulls/{pr}"))
         if info["base"]["sha"] != ref["base"]["sha"] or not current(info, run):
             continue
-        score.gh("api", f"repos/{REPO}/issues/{pr}/comments",
-                 "-f", "body=" + body(sha, int(run["id"]), result), "--silent")
+        gh("api", f"repos/{REPO}/issues/{pr}/comments",
+           "-f", "body=" + body(sha, int(run["id"]), result), "--silent")
 
 
 def from_comment(pr, comment_id):
     """Verify the notification against the live PR before invoking the reviewer."""
-    comment = json.loads(score.gh("api", f"repos/{REPO}/issues/comments/{int(comment_id)}"))
+    comment = json.loads(gh("api", f"repos/{REPO}/issues/comments/{int(comment_id)}"))
     if (comment["user"]["login"] != AUTHOR or comment["user"]["type"] != "Bot"
             or comment["issue_url"] != f"https://api.github.com/repos/{REPO}/issues/{int(pr)}"
             or f"`{SIGNAL}`" not in comment["body"]):
         return None
-    info = score.pr_info(pr)
-    run = score.latest_run(info)
+    info = pr_info(pr)
+    run = latest_run(info)
     if not run or run["head_sha"] != info["head"]["sha"]:
         return None
     result = verified_result(run)
     if result and comment["body"] == body(run["head_sha"], run["id"], result):
-        return run["head_sha"]
+        return info, run
     return None
 
 

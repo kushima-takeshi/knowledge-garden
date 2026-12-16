@@ -1,5 +1,4 @@
 import unittest
-from unittest.mock import patch
 
 import checks
 import score
@@ -101,8 +100,6 @@ class ScoreTests(unittest.TestCase):
         self.assertIn("`lesson` — 合格", report)
         self.assertIn("`other` — 不合格", report)
 
-    @patch("score.latest_run", return_value=None)
-    @patch("score.pr_info", return_value={})
-    def test_missing_run(self, *_):
+    def test_missing_run(self):
         with self.assertRaises(ValueError):
-            score.evidence("12")
+            score.evidence({}, None)

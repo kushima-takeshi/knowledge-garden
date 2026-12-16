@@ -2,11 +2,11 @@ import json
 import unittest
 from unittest.mock import patch
 
-import bot
+import notice
 import score
 
 
-class BotTests(unittest.TestCase):
+class SubmissionTests(unittest.TestCase):
     def setUp(self):
         self.info = {"number": 7, "head": {"sha": "abc"}, "base": {"sha": "xyz"}}
         self.data = {"head": "abc", "base": "xyz", "units": {"lesson": ["lesson.md"]},
@@ -18,30 +18,29 @@ class BotTests(unittest.TestCase):
                 for pair in group.values():
                     pair[:] = [5, ""]
 
-    @patch("score.gh")
+    @patch("notice.gh")
     def test_same_commit_different_pr(self, gh):
         gh.return_value = json.dumps({"workflow_runs": [
             {"id": 2, "pull_requests": [{"number": 8}]},
             {"id": 1, "pull_requests": [{"number": 7}]}]})
-        self.assertEqual(score.latest_run(self.info)["id"], 1)
+        self.assertEqual(notice.latest_run(self.info)["id"], 1)
 
-    @patch("score.gh")
+    @patch("notice.gh")
     def test_review_identity(self, gh):
-        owner = bot.REPO.split("/")[0]
-        marker = bot.MARKER.format("abc")
+        owner = notice.REPO.split("/")[0]
+        marker = score.MARKER.format("abc")
         gh.return_value = "\n".join(json.dumps(row) for row in
             [[owner, "abc", "通常のレビュー"], ["any", "abc", marker],
              [owner, "def", marker], [owner, "abc", marker]])
-        self.assertEqual(bot.history(7), ["abc"])
+        self.assertEqual(score.history(7), ["abc"])
 
     def payload(self, prior=(), head="abc"):
         self.info["head"]["sha"] = head
-        with patch("score.evidence", return_value=self.data), \
-                patch("score.pr_info", return_value=self.info), \
-                patch("bot.history", return_value=prior):
-            return bot.payload("7", self.review)
+        with patch("notice.pr_info", return_value=self.info), \
+                patch("score.history", return_value=prior):
+            return score.payload(7, self.data, self.review)
 
-    @patch("score.gh")
+    @patch("notice.gh")
     def test_log_record(self, gh):
         line = "verify\t教材を検証\t2026-12-15T09:00:00Z MATERIAL_CHECKS_V1 " + json.dumps(self.data)
         gh.return_value = "ignored MATERIAL_CHECKS_V1 {}\n" + line
@@ -56,7 +55,7 @@ class BotTests(unittest.TestCase):
             result = self.payload()
             self.assertEqual(result["action"], "COMMENT")
             self.assertEqual(result["commit_id"], "abc")
-            self.assertTrue(result["review"].startswith(bot.MARKER.format("abc")))
+            self.assertTrue(result["review"].startswith(score.MARKER.format("abc")))
 
     def test_duplicate_or_outdated(self):
         with self.assertRaises(ValueError):

@@ -1,11 +1,15 @@
-"""Print an empty review or render a completed review. Never post or merge."""
+"""Prepare a worksheet, local report or commit-bound COMMENT. Never post or merge."""
 import argparse
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 
+import notice
+
+MARKER = "<!-- knowledge-garden:material-review:{} -->"
 RUBRIC = Path(__file__).resolve().parents[2] / "docs/material-review.md"
 AXES = ("教材品質", "個人適合性")
 VERSION = "v0.1"
@@ -31,31 +35,23 @@ def rubric():
     return result
 
 
-def gh(*args):
-    return subprocess.check_output(["gh", *args], text=True)
-
-
-def pr_info(pr):
-    if not str(pr).isdecimal():
-        raise ValueError("PR 番号が必要です")
-    info = json.loads(gh("api", f"repos/{{owner}}/{{repo}}/pulls/{pr}"))
-    if info["state"] != "open" or info["base"]["ref"] != "main" or info["number"] != int(pr):
-        raise ValueError("対象は main 向けの開いている PR に限ります")
-    return info
-
-
-def latest_run(info):
-    path = ("repos/{owner}/{repo}/actions/workflows/material-checks.yml/runs"
-            f"?event=pull_request&head_sha={info['head']['sha']}&per_page=100")
-    runs = json.loads(gh("api", path))["workflow_runs"]
-    return next((r for r in runs if any(p["number"] == info["number"]
-                                        for p in r["pull_requests"])), None)
+def history(pr):
+    # Read identifiers only. Earlier scores must not influence the new assessment.
+    rows = notice.gh("api", f"repos/{notice.REPO}/pulls/{pr}/reviews?per_page=100", "--paginate",
+                     "--jq", '.[] | select(.state=="COMMENTED") | '
+                     '[.user.login,.commit_id,(.body | split("\\n")[0])] | @json')
+    result = []
+    for line in rows.splitlines():
+        login, sha, first = json.loads(line)
+        if login == notice.REPO.split("/")[0] and first == MARKER.format(sha):
+            result.append(sha)
+    return result
 
 
 def run_record(run_id):
     # A GitHub-hosted runner log and a downloadable artifact carry the same JSON.
     try:
-        log = gh("run", "view", str(run_id), "--log")
+        log = notice.gh("run", "view", str(run_id), "--repo", notice.REPO, "--log")
     except subprocess.CalledProcessError:
         log = ""
     marker = " MATERIAL_CHECKS_V1 "
@@ -67,14 +63,13 @@ def run_record(run_id):
         return json.loads(records[0])
     with tempfile.TemporaryDirectory() as folder:
         # Some CLI versions include a temporary signed URL in error output.
-        subprocess.run(["gh", "run", "download", str(run_id), "-n", "material-checks", "-D", folder],
+        subprocess.run(["gh", "run", "download", str(run_id), "--repo", notice.REPO,
+                        "-n", "material-checks", "-D", folder],
                        check=True, stderr=subprocess.DEVNULL)
         return json.loads((Path(folder) / "material-checks.json").read_text())
 
 
-def evidence(pr):
-    info = pr_info(pr)
-    run = latest_run(info)
+def evidence(info, run):
     if not run or run["status"] != "completed" or run["conclusion"] not in ("success", "failure"):
         raise ValueError("最新の検証が完了していません")
     data = run_record(run["id"])
@@ -167,18 +162,66 @@ def render(data, review):
     return passed, "\n".join(lines)
 
 
-def main():
+def payload(pr, data, review):
+    _, report = render(data, review)
+    sha = data["head"]
+    prior = history(pr)
+    if sha in prior:
+        raise ValueError("投稿済み")
+    if review["評価"] != ("再評価" if prior else "初回"):
+        raise ValueError("過去のレビューと評価の種類が一致しません")
+    # The artifact and paths originate in the PR. Never relay executable markup or mentions.
+    if len(report) > 64000 or re.search(r"@|<|https?://|!\[|\]\s*\(", report, re.I):
+        raise ValueError("公開前に本文の長さ・メンション・リンク・HTML を確認してください")
+    info = notice.pr_info(pr)
+    if info["head"]["sha"] != sha or info["base"]["sha"] != data["base"]:
+        raise ValueError("投稿前に対象コミットが変わりました")
+    return {"repo_full_name": notice.REPO, "pr_number": int(pr), "commit_id": sha,
+            "action": "COMMENT", "review": MARKER.format(sha) + "\n" + report}
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("source", help="PR番号または動作確認用の検証結果JSON")
     parser.add_argument("scores", type=Path, nargs="?")
-    args = parser.parse_args()
+    parser.add_argument("--comment-id", type=int, help="完了通知を照合して採点用紙または投稿用 JSON を作成")
+    args = parser.parse_args(argv)
     try:
-        data = evidence(args.source) if args.source.isdecimal() else json.loads(Path(args.source).read_text())
+        prior = []
+        if args.comment_id is not None:
+            if not args.source.isdecimal():
+                raise ValueError("通知された PR 番号が必要です")
+            pr = int(args.source)
+            repo = notice.gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
+            if repo.strip() != notice.REPO:
+                raise ValueError("対象リポジトリが違います")
+            target = notice.from_comment(pr, args.comment_id)
+            if not target:
+                return 0
+            info, run = target
+            prior = history(pr)
+            if info["head"]["sha"] in prior:
+                return 0
+            data = evidence(info, run)
+        elif args.source.isdecimal():
+            info = notice.pr_info(args.source)
+            data = evidence(info, notice.latest_run(info))
+        else:
+            data = json.loads(Path(args.source).read_text())
+
         if not args.scores:
-            print(json.dumps(template(data), ensure_ascii=False, indent=2))
+            sheet = template(data)
+            if prior:
+                sheet["評価"] = "再評価"
+            print(json.dumps(sheet, ensure_ascii=False, indent=2))
             print(json.dumps(data, ensure_ascii=False, indent=2), file=sys.stderr)
             return 0
-        passed, report = render(data, json.loads(args.scores.read_text()))
+
+        review = json.loads(args.scores.read_text())
+        if args.comment_id is not None:
+            print(json.dumps(payload(pr, data, review), ensure_ascii=False))
+            return 0
+        passed, report = render(data, review)
         print(report)
         return 0 if passed else 1
     except (ValueError, KeyError, IndexError, TypeError, AttributeError, OSError,
