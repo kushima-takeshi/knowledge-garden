@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 import score
+from notice import REPO, from_comment
 
-REPO = "kushima-takeshi/knowledge-garden"
 MARKER = "<!-- knowledge-garden:material-review:{} -->"
 
 
@@ -69,16 +69,28 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("pr", nargs="?", type=int)
     parser.add_argument("scores", nargs="?", type=Path)
+    parser.add_argument("--comment-id", type=int, help="検証完了コメントの GitHub ID")
     args = parser.parse_args()
     try:
         if score.gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip() != REPO:
             raise ValueError("対象リポジトリが違います")
+        review = json.loads(args.scores.read_text()) if args.scores is not None else None
+        if args.comment_id is not None:
+            if args.pr is None:
+                raise ValueError("通知された PR 番号が必要です")
+            sha = from_comment(args.pr, args.comment_id)
+            if not sha or sha in history(args.pr):
+                return 0
+            if args.scores is None:
+                print(f"{args.pr} {sha}")
+                return 0
+            if review["head"] != sha:
+                raise ValueError("コメントと採点対象が一致しません")
         if args.pr is None:
             pending()
         elif args.scores is None:
             print(json.dumps(history(args.pr)))
         else:
-            review = json.loads(args.scores.read_text())
             print(json.dumps(payload(str(args.pr), review), ensure_ascii=False))
     except (ValueError, KeyError, IndexError, TypeError, AttributeError, OSError,
             subprocess.CalledProcessError) as exc:
