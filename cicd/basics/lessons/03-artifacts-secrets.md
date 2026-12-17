@@ -22,20 +22,10 @@ GitHub Actions では、1 つの `job` が終わるたびにその仮想マシ�
 
 ## 2. 成果物を受け渡すワークフローを試す
 
-第2回で作った練習用リポジトリの `.github/workflows/ci.yml` に、ビルドして成果物を渡し、次のジョブで実行する例を追加してみます（既存の `check` ジョブの下に `build` と `verify-artifact` を足す形です）。
+[第2回のワークフロー](02-github-actions-ci.md#2-ワークフローファイルを-1-つ作る)（`.github/workflows/ci.yml`）の既存の `check` ジョブはそのまま残し、`jobs:` の末尾に次の `build` と `verify-artifact` ジョブを追記します。第2回をまだ作っていない場合は、先に第2回の `on:` と `check:` を用意してから追記してください。
 
 ```yaml
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.22'
-      - run: go vet ./...
-      - run: go test -v ./...
-
+  # 既存の check ジョブのすぐ下に、同じインデント（スペース2個）で追記する
   build:
     # check が成功したときだけ動く
     needs: check
@@ -64,11 +54,12 @@ jobs:
           name: price-app
       - name: 実行権限を付けて動かす
         run: |
+          # Artifact は zip 経由で保存されるため、取り出し後に実行権限を付け直す
           chmod +x app
           ./app
 ```
 
-push して Actions タブを見ると、3 つのジョブが左から右へ順番につながって表示されます。
+練習用リポジトリの `main` ブランチへ push して Actions タブを見ると、3 つのジョブが左から右へ順番につながって表示されます。
 `verify-artifact` のログに `税込価格: 1100円` と出て、画面下部の **Artifacts** 欄に `price-app` が表示されていれば成功です。
 
 ## 3. 秘密情報（Secrets）をコードに書かない理由
@@ -81,11 +72,19 @@ push して Actions タブを見ると、3 つのジョブが左から右へ順�
 2. **New repository secret** から名前（例：`DEMO_API_TOKEN`）と値（例：`dummy-secret-12345`）を登録する。
 3. ワークフローでは `${{ secrets.DEMO_API_TOKEN }}` として環境変数に渡す。
 
+※ 次の例は**ダミー値での動作確認限定**です。実務の本番キーは絶対に `echo` せず、`[ -n "$MY_TOKEN" ]` のように「設定されているか（空でないか）」だけを確認します。試すときは、上の `verify-artifact` ジョブの `steps:` 末尾に次を追記し、練習用リポジトリの `main` ブランチへ push します。
+
 ```yaml
-      - name: Secret の受け渡しを確認する
+      - name: Secret の受け渡しを確認する（ダミー値限定）
         env:
           MY_TOKEN: ${{ secrets.DEMO_API_TOKEN }}
         run: |
+          # 通常は値を出さず、未設定でないかだけを確認する
+          if [ -z "$MY_TOKEN" ]; then
+            echo "MY_TOKEN が未設定です"
+            exit 1
+          fi
+          # ダミー値でマスク動作を確かめるための出力
           echo "受け取った値: $MY_TOKEN"
 ```
 
@@ -107,9 +106,16 @@ push して Actions タブを見ると、3 つのジョブが左から右へ順�
 2. 練習用リポジトリに `DEMO_API_TOKEN` という仮の Secret を登録して、ログが `***` になることを実際に確かめてみてください（確認後は不要なら Secret を削除して構いません）。
 
 <details>
+<summary>ヒント</summary>
+
+`needs:` はジョブ同士の依存関係（実行順序と前提条件）を指定する設定です。これを外すと、`build` は `check` の結果を待つ必要がなくなります。
+
+</details>
+
+<details>
 <summary>答え合わせ</summary>
 
-1. `needs: check` を消すと、`check` と `build` は**同時に（並列で）**動き出します。そのため、`check`（テスト）が失敗しても `build` がそのまま走って実行ファイルを作ってしまいます。テストが通ったものだけビルド・デプロイしたい場合は、必ず `needs:` でつなぎます。
+1. `needs: check` を消すと、`check` と `build` の間に**実行順序の制約がなくなります**（実行枠に空きがあれば並列に動き出します）。そのため、`check`（テスト）が失敗しても `build` を止められず、壊れたコードで実行ファイルが作られてしまいます。テストが通ったものだけビルド・デプロイしたい場合は、必ず `needs:` でつなぎます。
 2. ログ画面に `***` と出れば、Secrets の読み込みとマスク機能が正常に動いています。
 
 </details>

@@ -42,6 +42,74 @@ def go_samples(root, check):
     check("Go 演習ファイルをコピーして5問をテスト", practice)
 
 
+def cicd_go_samples(root, check, include_failures=False):
+    sample = root / "sample"
+
+    def run(cmd, cwd=sample):
+        return sp.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=180)
+
+    def normal():
+        readme = (root / "README.md").read_text()
+        expected = re.search(r"期待する結果の例：\s*```text\n(.*?)\n```", readme, re.S)
+        if not expected:
+            raise NotImplementedError("README.md の期待結果を確認できません")
+        fmt = run(["gofmt", "-l", "."])
+        expect(fmt.returncode, 0)
+        expect(fmt.stdout.strip(), "")
+        vet = run(["go", "vet", "./..."])
+        expect(vet.returncode, 0)
+        test = run(["go", "test", "-count=1", "-v", "./..."])
+        expect(test.returncode, 0)
+        if "--- PASS: TestCalcTaxIncluded" not in test.stdout:
+            raise ValueError("TestCalcTaxIncluded が PASS していません")
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_path = Path(tmp) / "app"
+            build = run(["go", "build", "-o", str(bin_path), "."])
+            expect(build.returncode, 0)
+            out = sp.check_output([str(bin_path)], timeout=30, text=True).strip()
+            expect(out, expected[1].strip())
+
+    def failures():
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "sample"
+            shutil.copytree(sample, work)
+
+            # 1. Lint failure (%d -> %s): go build succeeds, go vet fails
+            main_go = work / "main.go"
+            orig_main = main_go.read_text()
+            main_go.write_text(orig_main.replace("%d円", "%s円", 1))
+            bin_path = Path(tmp) / "app-lint"
+            expect(run(["go", "build", "-o", str(bin_path), "."], cwd=work).returncode, 0)
+            vet = run(["go", "vet", "./..."], cwd=work)
+            if vet.returncode == 0:
+                raise ValueError("意図的な Lint 違反で go vet が失敗しませんでした")
+            main_go.write_text(orig_main)
+
+            # 2. Test failure (+ -> -): go vet succeeds, go test fails with 900; want 1100
+            price_go = work / "price.go"
+            orig_price = price_go.read_text()
+            price_go.write_text(orig_price.replace("price +", "price -", 1))
+            expect(run(["go", "vet", "./..."], cwd=work).returncode, 0)
+            test = run(["go", "test", "-count=1", "-v", "./..."], cwd=work)
+            if test.returncode == 0 or "900; want 1100" not in test.stdout:
+                raise ValueError("意図的な計算ミスで期待するテスト失敗になりませんでした")
+            price_go.write_text(orig_price)
+
+            # 3. Format mismatch: gofmt -l reports price.go with exit 0, gofmt -w fixes it
+            price_go.write_text(orig_price.replace("\treturn", " return", 1))
+            fmt_before = run(["gofmt", "-l", "."], cwd=work)
+            expect(fmt_before.returncode, 0)
+            expect(fmt_before.stdout.strip(), "price.go")
+            expect(run(["gofmt", "-w", "."], cwd=work).returncode, 0)
+            fmt_after = run(["gofmt", "-l", "."], cwd=work)
+            expect(fmt_after.returncode, 0)
+            expect(fmt_after.stdout.strip(), "")
+
+    check("Go サンプルの整形・Lint・テスト・ビルドと期待出力", normal)
+    if include_failures:
+        check("第1回の意図的な失敗実験（Lint・テスト・整形）", failures)
+
+
 def transactions(cmd, blocks):
     # Keep A open while B attempts the conditional update.
     with sp.Popen(cmd, stdin=sp.PIPE, stdout=sp.PIPE, text=True) as a:
@@ -126,6 +194,10 @@ def postgres(path):
 def run_samples(key, paths, check):
     if key == "go/beginner-kit":
         go_samples(Path(key), check)
+    elif key == "cicd/basics":
+        cicd_go_samples(Path(key), check, include_failures=False)
+    elif key == "cicd/basics/lessons/01-local-checks.md":
+        cicd_go_samples(Path("cicd/basics"), check, include_failures=True)
     elif key.startswith("postgresql/catchup/lessons/") or key == "postgresql/catchup/review.md":
         check("PostgreSQL 16 で SQL を実行", lambda: postgres(Path(key)))
     elif key == "postgresql/catchup":

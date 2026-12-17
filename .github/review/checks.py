@@ -108,9 +108,13 @@ def main():
         groups = data["units"]
         plan.write_text(json.dumps(data))
         if "GITHUB_OUTPUT" in os.environ:
+            needs_go = "go/beginner-kit" in groups or any(
+                k in ("cicd/basics", "cicd/basics/lessons/01-local-checks.md")
+                for k in groups
+            )
             with open(os.environ["GITHUB_OUTPUT"], "a") as f:
                 print("material=" + str(bool(groups)).lower(), file=f)
-                print("go=" + str("go/beginner-kit" in groups).lower(), file=f)
+                print("go=" + str(needs_go).lower(), file=f)
         summary(f"対象教材 {len(groups)} 件" if groups else "教材の変更なし。採点は不要です。")
         return
     if sys.argv[1] != "verify":

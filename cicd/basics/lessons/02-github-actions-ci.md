@@ -53,7 +53,7 @@ jobs:
         with:
           go-version: '1.22'
 
-      # ここからは第1回で手元実行したコマンドと同じ！
+      # ここからは第1回で手元実行したコマンドを並べる
       - name: フォーマットを確認する
         run: |
           unformatted=$(gofmt -l .)
@@ -65,6 +65,7 @@ jobs:
       - name: Lint（go vet）を実行する
         run: go vet ./...
 
+      # 余裕があれば、次のテストの run 行だけ見ずに自分で書いてみても構いません
       - name: テストを実行する
         run: go test -v ./...
 
@@ -72,17 +73,22 @@ jobs:
         run: go build ./...
 ```
 
-### 読み方のポイント（3つだけ）
+### 読み方のポイント（4つだけ）
 
 - **`uses:`** は「誰かが作ってくれた便利な部品（Action）」を呼び出します。コード取得（`actions/checkout`）や Go のインストール（`actions/setup-go`）を自分で書く手間を省けます。
-- **`run:`** は「ターミナルにそのまま打つコマンド」です。第1回で手元で打ったコマンドとまったく同じです。
+- **`run:`** は「ターミナルにそのまま打つコマンド」です。第1回で手元で打ったコマンドとほぼ同じですが、ビルドだけは第1回の `go build -o app .`（実行ファイル名 `app` を指定）と違い、ここでは `go build ./...` として「全パッケージがエラーなくビルドできるか」だけを確かめています。
+- **整形確認の `if [ -n "$unformatted" ]` と `exit 1`**：第1回で確認したとおり `gofmt -l .` は未整形ファイルがあっても終了コード `0` を返します。そこで `-n`（文字列が空でないか）で出力の有無を調べ、出力があった場合だけ `exit 1` で終了コードを失敗に変えています。
 - ステップは上から順に実行され、**途中の 1 つが終了コード 0 以外（失敗）を返した時点で残りは止まり、全体が失敗（赤い ×）になります**。
 
 ## 3. push して緑のチェックを確認する
 
-練習用リポジトリでコミットして push します。
+練習用リポジトリで現在のブランチ名を確認し、`main` でなければ名前を合わせてからコミットして push します。
 
 ```sh
+git branch --show-current
+# main 以外（または空のリポジトリで未表示）なら次で main に揃える
+git branch -M main
+
 git add .
 git commit -m "Add sample Go code and CI workflow"
 git push -u origin main
@@ -113,6 +119,13 @@ GitHub 上で PR を作成すると、PR 画面の下部に `Go CI / check` の�
 
 1. 先ほどの PR のブランチ（`test-broken-calc`）で `price.go` を `+` に直してもう一度 commit & push してください。PR 画面の赤い × がどう変わるか確認します。
 2. もし `ci.yml` の `on:` から `pull_request:` を消して `push:` だけにしたら、PR を作ったときに何が起きるでしょうか？ 予想してから答え合わせを見てください。
+
+<details>
+<summary>ヒント</summary>
+
+`push:` の下に書いてある `branches: [main]` に注目してください。作業ブランチ `test-broken-calc` に push したとき、`main` ブランチは更新されているでしょうか？
+
+</details>
 
 <details>
 <summary>答え合わせ</summary>
