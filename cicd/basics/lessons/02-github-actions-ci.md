@@ -23,7 +23,7 @@ ls
 
 GitHub Actions は、リポジトリ内の **`.github/workflows/`** にある `.yml`（または `.yaml`）ファイルを自動で読み込みます。
 
-練習用リポジトリに `.github/workflows/ci.yml` を作成し、次を貼り付けます。
+練習用リポジトリに `.github/workflows/ci.yml` を作成します。まずは「テストを実行する」の `run:` だけ穴埋めにしてあります。第1回で打ったテストコマンドを思い出しながら `<テストコマンドを書く>` の部分を埋めてみてください（迷ったら下の完成例を開いて確認できます）。
 
 ```yaml
 name: Go CI
@@ -65,13 +65,22 @@ jobs:
       - name: Lint（go vet）を実行する
         run: go vet ./...
 
-      # 余裕があれば、次のテストの run 行だけ見ずに自分で書いてみても構いません
       - name: テストを実行する
-        run: go test -v ./...
+        run: <テストコマンドを書く>
 
       - name: ビルドを確認する
         run: go build ./...
 ```
+
+<details>
+<summary>完成例（テストの run 行を確認する）</summary>
+
+```yaml
+      - name: テストを実行する
+        run: go test -v ./...
+```
+
+</details>
 
 ### 読み方のポイント（4つだけ）
 
@@ -111,7 +120,7 @@ git commit -m "Break tax calculation intentionally"
 git push -u origin test-broken-calc
 ```
 
-GitHub 上で PR を作成すると、PR 画面の下部に `Go CI / check` の実行状況が出ます。少し待つと **赤い ×（失敗）** になります。
+GitHub 上で、**`base: main` ← `compare: test-broken-calc`** の向きで PR を作成すると（`on: pull_request: branches: [main]` の条件に合致し）、PR 画面の下部に `Go CI / check` の実行状況が出ます。少し待つと **赤い ×（失敗）** になります。
 
 「Details」を開くと、どのステップで止まったか（`テストを実行する`）と、失敗した理由（`900; want 1100`）が表示されます。その下の `ビルドを確認する` が実行されずにスキップされていることも確かめてください。
 

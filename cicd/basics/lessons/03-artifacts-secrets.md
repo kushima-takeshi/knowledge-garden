@@ -22,6 +22,12 @@ GitHub Actions では、1 つの `job` が終わるたびにその仮想マシ�
 
 ## 2. 成果物を受け渡すワークフローを試す
 
+第2回の作業ブランチ（`test-broken-calc`）のままになっている場合は、先に練習用リポジトリで `main` ブランチへ戻します。
+
+```sh
+git switch main
+```
+
 [第2回のワークフロー](02-github-actions-ci.md#2-ワークフローファイルを-1-つ作る)（`.github/workflows/ci.yml`）の既存の `check` ジョブはそのまま残し、`jobs:` の末尾に次の `build` と `verify-artifact` ジョブを追記します。第2回をまだ作っていない場合は、先に第2回の `on:` と `check:` を用意してから追記してください。
 
 ```yaml
@@ -72,7 +78,7 @@ GitHub Actions では、1 つの `job` が終わるたびにその仮想マシ�
 2. **New repository secret** から名前（例：`DEMO_API_TOKEN`）と値（例：`dummy-secret-12345`）を登録する。
 3. ワークフローでは `${{ secrets.DEMO_API_TOKEN }}` として環境変数に渡す。
 
-※ 次の例は**ダミー値での動作確認限定**です。実務の本番キーは絶対に `echo` せず、`[ -n "$MY_TOKEN" ]` のように「設定されているか（空でないか）」だけを確認します。試すときは、上の `verify-artifact` ジョブの `steps:` 末尾に次を追記し、練習用リポジトリの `main` ブランチへ push します。
+※ 次の例は**ダミー値での動作確認限定**です。実務の本番キーは絶対に `echo` せず、`[ -n "$MY_TOKEN" ]` のように「設定されているか（空でないか）」だけを確認します。上の `verify-artifact` ジョブの `steps:` 末尾に次を追記します。
 
 ```yaml
       - name: Secret の受け渡しを確認する（ダミー値限定）
@@ -88,9 +94,9 @@ GitHub Actions では、1 つの `job` が終わるたびにその仮想マシ�
           echo "受け取った値: $MY_TOKEN"
 ```
 
-### 予想してみてください
+### push する前に予想してみてください
 
-上のステップを実行したとき、Actions のログ画面には `受け取った値: dummy-secret-12345` とそのまま表示されるでしょうか？
+この変更を練習用リポジトリの `main` ブランチへ push して実行したとき、Actions のログ画面には `受け取った値: dummy-secret-12345` とそのまま表示されるでしょうか？ 予想してから push して確かめてみてください。
 
 <details>
 <summary>答え合わせ</summary>
