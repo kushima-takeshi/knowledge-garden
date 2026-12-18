@@ -57,13 +57,61 @@ class ScoreTests(unittest.TestCase):
         self.f[4][:] = [1, "根拠"]
         self.assertFalse(self.result()[0])
 
-    def test_pending(self):
-        self.q[0][:] = ["未確認", "実行環境なし"]
-        self.assertIn("保留", self.result()[1])
-        self.assertFalse(self.result()[0])
-        for pair in self.q:
-            pair[:] = ["対象外", "対象外の理由"]
-        self.assertFalse(self.result()[0])
+    def test_external_practice_is_provisional_even_when_markdown_passes(self):
+        self.data["checks"]["lesson"] = [["Markdown と相対リンク", "ok"]]
+        self.item["教材品質"]["再現性"]["記載の手順で期待結果を再現できる"] = [
+            "未確認", "練習用リポジトリで PR の失敗と修正後の成功を確認する。"]
+        ok, report = self.result()
+        self.assertFalse(ok)
+        self.assertIn("`lesson` — 一部未確認", report)
+        self.assertIn("**動作検証** 一部未確認", report)
+        self.assertIn("**教材品質** 暫定 95/95 → 100.00点（確認済み 19/20 観点）", report)
+        self.assertIn("**個人適合性** 100/100 → 100.00点（優良）", report)
+        self.assertIn("練習用リポジトリ", report)
+        self.q[3][:] = [3, "例外の説明が不足"]
+        self.assertIn("暫定 93/95 → 97.89点", self.result()[1])
+
+    def test_unknown_and_excluded_are_distinct(self):
+        self.f[0][:] = ["未確認", "学習記録を確認する"]
+        self.f[1][:] = ["対象外", "目的外"]
+        self.f[2][:] = [0, "必要な内容が欠落"]
+        ok, report = self.result()
+        self.assertFalse(ok)
+        self.assertIn("**動作検証** 実施分は成功", report)
+        self.assertIn("**個人適合性** 暫定 85/90 → 94.44点（確認済み 18/19 観点）", report)
+        self.assertIn("目的外", report)
+        self.assertIn("学習記録を確認する", report)
+
+    def test_no_scored_criteria(self):
+        for value in ("対象外", "未確認"):
+            for pair in self.q:
+                pair[:] = [value, "理由"]
+            ok, report = self.result()
+            self.assertFalse(ok)
+            self.assertIn("`lesson` — 保留", report)
+            self.assertIn("**教材品質** 保留", report)
+            self.assertNotIn("0/0", report)
+
+    def test_failure_takes_priority_over_partial_results(self):
+        self.q[0][:] = ["未確認", "資料を確認する"]
+        self.data["checks"]["lesson"] = [["sample", "failed"]]
+        self.assertIn("**動作検証** 失敗", self.result()[1])
+        self.assertIn("`lesson` — 不合格", self.result()[1])
+        self.data["checks"]["lesson"] = [["sample", "pending"]]
+        self.assertIn("`lesson` — 一部未確認", self.result()[1])
+        self.item["重大な問題"] = ["必須例の誤り"]
+        self.assertIn("`lesson` — 不合格", self.result()[1])
+        self.item["重大な問題"] = []
+        for pair in self.f[:4]:
+            pair[:] = [0, "根拠"]
+        self.assertIn("`lesson` — 不合格", self.result()[1])
+
+    def test_no_verification_record(self):
+        self.data["checks"]["lesson"] = []
+        ok, report = self.result()
+        self.assertFalse(ok)
+        self.assertIn("`lesson` — 保留", report)
+        self.assertIn("**動作検証** 記録なし", report)
 
     def test_veto(self):
         self.item["重大な問題"] = ["必須例の誤り"]
