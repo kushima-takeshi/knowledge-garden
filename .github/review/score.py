@@ -13,7 +13,7 @@ MARKER = "<!-- knowledge-garden:material-review:{} -->"
 REVIEWER = notice.REPO.split("/")[0]
 RUBRIC = Path(__file__).resolve().parents[2] / "docs/material-review.md"
 AXES = ("教材品質", "個人適合性")
-VERSION = "v0.1"
+VERSION = "v0.2"
 
 
 def rubric():
@@ -96,8 +96,7 @@ def grade(groups, answers):
     if answers.keys() != groups.keys():
         raise ValueError("採点項目が一致しません")
     score = maximum = 0
-    pending = False
-    breakdown, notes = [], []
+    breakdown, notes, unverified = [], [], []
     for name, questions in groups.items():
         if set(answers[name]) != set(questions):
             raise ValueError(f"{name} の観点が一致しません")
@@ -107,7 +106,8 @@ def grade(groups, answers):
             if not isinstance(reason, str) or (value != 5 and not reason.strip()):
                 raise ValueError(f"{q} の根拠が必要です")
             if value == "未確認":
-                pending = True
+                unverified.append(f"- {name}「{q}」{reason}")
+                continue
             elif value == "対象外":
                 pass
             elif type(value) is int and 0 <= value <= 5:
@@ -117,16 +117,24 @@ def grade(groups, answers):
                 raise ValueError(f"{q} の点数が不正です")
             if value != 5:
                 notes.append(f"- {name}「{q}」({value}) {reason}")
-        breakdown.append(f"{name} {subtotal}/{possible}")
+        if possible:
+            breakdown.append(f"{name} {subtotal}/{possible}")
         score += subtotal
         maximum += possible
-    if pending or not maximum:
-        return "保留", ["保留（未確認または全観点が対象外）", *notes]
+    if unverified:
+        notes.extend(["", "**未確認事項と確認方法**", "", *unverified])
+    if not maximum:
+        reason = "確認済みの観点なし" if unverified else "全観点が対象外"
+        return "保留", [f"保留（{reason}）", *notes]
+    points = f"{score}/{maximum} → {100 * score / maximum:.2f}点"
+    if unverified:
+        checked = maximum // 5
+        return "暫定", [f"暫定 {points}（確認済み {checked}/{checked + len(unverified)} 観点）",
+                      " ・ ".join(breakdown), *notes]
     # Integer comparisons keep display rounding out of the decision.
     status = next(label for limit, label in [(95, "優良"), (85, "合格"), (70, "要改善"), (0, "要修正")]
                   if score * 100 >= limit * maximum)
-    return status, [f"{score}/{maximum} → {100 * score / maximum:.2f}点（{status}）",
-                    " ・ ".join(breakdown), *notes]
+    return status, [f"{points}（{status}）", " ・ ".join(breakdown), *notes]
 
 
 def render(data, review):
@@ -148,16 +156,31 @@ def render(data, review):
         issues = item["重大な問題"]
         if not isinstance(issues, list) or not all(isinstance(x, str) and x.strip() for x in issues):
             raise ValueError("重大な問題は文字列のリストで記入してください")
-        failed = bool(issues) or any(s == "failed" for _, s in tests)
-        pending = not tests or any(s not in ("ok", "failed") for _, s in tests)
-        details = [f"- 検証 {name} — {s}" for name, s in tests]
+        if any(s == "failed" for _, s in tests):
+            verification = "失敗"
+        elif not tests:
+            verification = "記録なし"
+        elif any(s != "ok" for _, s in tests) or any(
+                value == "未確認" for value, _ in item["教材品質"]["再現性"].values()):
+            verification = "一部未確認"
+        else:
+            verification = "実施分は成功"
+        details = [f"**動作検証** {verification}", ""]
+        details.extend(f"- 検証 {name} — {s}" for name, s in tests)
         details.extend("- 重大な問題 " + s for s in issues)
+        statuses = set()
         for axis in AXES:
             status, body = grade(groups[axis], item[axis])
-            failed |= status in ("要改善", "要修正")
-            pending |= status == "保留"
+            statuses.add(status)
             details.extend(["", f"**{axis}** " + body[0], "", *body[1:]])
-        result = "不合格" if failed else "保留" if pending else "合格"
+        if issues or verification == "失敗" or statuses & {"要改善", "要修正"}:
+            result = "不合格"
+        elif not tests or "保留" in statuses:
+            result = "保留"
+        elif verification == "一部未確認" or "暫定" in statuses:
+            result = "一部未確認"
+        else:
+            result = "合格"
         passed &= result == "合格"
         lines.extend(["", f"### `{key}` — {result}", "", *details])
     return passed, "\n".join(lines)
