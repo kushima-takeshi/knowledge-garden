@@ -6,7 +6,7 @@
 
 | 教材 | 最新の記録 | 再開位置 |
 |---|---|---|
-| CI/CD | [第2回　手元のチェックを GitHub Actions に任せる](2026/2026-12-20-cicd-02.md) | [第3回　ビルド成果物と秘密情報の扱い](../cicd/basics/lessons/03-artifacts-secrets.md) |
+| CI/CD | [第3回　ビルド成果物と秘密情報の扱い](2026/2026-12-20-cicd-03.md) | [第4回　CD の仕組みと安全な公開](../cicd/basics/lessons/04-cd-and-safety.md) |
 | PostgreSQL（[学習メモ](../postgresql/catchup/LEARNING-NOTES.md)） | [第7回　期間を指定した集計](2026/2026-12-13-postgresql-07.md) | [応用問題](../postgresql/catchup/review.md) |
 
 過去の記録を年別に探す　[2026年](2026/)
