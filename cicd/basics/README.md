@@ -9,8 +9,8 @@
 初めてなら [準備　CI/CD とよく出てくる言葉の地図](lessons/00-map.md) から開いてください。チェックは取り組んだ回を示します。
 
 - [x] [準備　CI/CD とよく出てくる言葉の地図](lessons/00-map.md)　「CI」「CD」「Lint」「GitHub Actions」が開発のどこに当たるか整理する。
-- [ ] [第1回　手元で自動チェックの中身を動かす](lessons/01-local-checks.md)　整形・Lint・テストを手元で実行し、わざと失敗させて動きを確かめる。
-- [ ] [第2回　手元のチェックを GitHub Actions に任せる](lessons/02-github-actions-ci.md)　手元のコマンドを YAML に書き写し、push で自動チェックを動かす。
+- [x] [第1回　手元で自動チェックの中身を動かす](lessons/01-local-checks.md)　整形・Lint・テストを手元で実行し、わざと失敗させて動きを確かめる。
+- [x] [第2回　手元のチェックを GitHub Actions に任せる](lessons/02-github-actions-ci.md)　手元のコマンドを YAML に書き写し、push で自動チェックを動かす。
 - [ ] [第3回　ビルド成果物と秘密情報の扱い](lessons/03-artifacts-secrets.md)　作った実行ファイルを次の工程へ渡し、API キーなどを安全に扱う。
 - [ ] [第4回　CD の仕組みと安全な公開](lessons/04-cd-and-safety.md)　「いつでも出せる状態」と「自動で本番反映」の違い、承認ゲートと切り戻しを学ぶ。
 - [ ] [第5回　AI 駆動開発での「全自動 CI/CD」の判断軸](lessons/05-ai-dev-cicd.md)　どこまで自動化して、どこに人の確認を残すかを見極める。
