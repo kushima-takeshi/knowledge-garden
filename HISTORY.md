@@ -8,6 +8,7 @@
 
 | 日付 | 種別 | きっかけ・疑問 | 教材と変更内容 |
 |---|---|---|---|
+| 2026-12-22 | 作成 | PostgreSQL に Docker を選ぶ理由と、AI の作業ごとにコンテナを分ける意味を知りたかった。 | [コンテナの仕組み](containers/topics/basics.md)に、仮想マシンとの違いと、二つのコンテナでファイルの残り方を比べる実験を追加。 |
 | 2026-12-17 | 作成 | AI 駆動開発で CI/CD による全自動化の提案を受けるが、CI/CD や Lint・GitHub Actions の仕組みが分からず判断できなかった。 | [CI/CD 実践入門](cicd/basics/README.md)を新規作成。手元での Go チェックから GitHub Actions、CD の安全設計、AI 駆動開発での判断軸までを収録。 |
 | 2026-12-13 | 改善 | 読み返すたびに開発中のアプリの仕様を思い出す必要があった。 | [PostgreSQL 実践入門](postgresql/catchup/README.md)を各回の例とデータで完結する構成に変更。 |
 | 2026-12-12 | 改善 | SQL の手順が短くまとまり、各操作の目的と結果の読み方が分かりにくかった。 | [PostgreSQL 入門](postgresql/catchup/README.md)を画面の課題から始める構成に変更。[結合の途中結果](postgresql/catchup/lessons/03-left-join.md)、[月別集計で行が消える例](postgresql/catchup/lessons/07-month-summary.md)、[別条件の演習](postgresql/catchup/review.md)を追加。 |

@@ -18,6 +18,8 @@ SQL を一か所変えると、返る行や保存される値がどう変わる�
 
 ## 接続と再開
 
+Docker を使う理由や、DB のデータがどこに残るかを知りたいときは、[コンテナの仕組み](../../containers/topics/basics.md)でこの教材の設定を読み解けます。
+
 Docker と Docker Compose を使います。PostgreSQL 16 と、SQL を入力する道具 `psql` はコンテナに入っています。リポジトリのルートから次を実行します。
 
 ```sh
